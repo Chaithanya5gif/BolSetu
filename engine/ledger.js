@@ -1,424 +1,490 @@
-// engine/ledger.js - Core business logic: transactions, khata, stock, profit
+// engine/ledger.js - Core business logic: transactions, balances, stock, profit
 
 import { DEFAULT_PRODUCTS } from './dictionary.js';
 
+/**
+ * Ledger class - manages all financial operations
+ * Append-only transaction log with derived state
+ */
 export class Ledger {
-  constructor(initialProducts = DEFAULT_PRODUCTS) {
+  constructor() {
     this.transactions = [];
     this.customers = new Map();
-    this.products = {};
-    
-    // Deep clone initial products catalog
-    for (const [key, prod] of Object.entries(initialProducts)) {
-      this.products[key] = {
-        name: prod.name,
-        sellPrice: prod.sellPrice,
-        costPrice: prod.costPrice,
-        unit: prod.unit,
-        stock: prod.stock,
-        unitsSold: 0
-      };
+    this.products = new Map();
+    this.checkLater = [];
+
+    // Initialize default products
+    for (const [key, product] of Object.entries(DEFAULT_PRODUCTS)) {
+      this.products.set(key, { ...product });
     }
   }
 
   /**
-   * Process a parsed transaction intent
-   * @param {Object} intent Parsed intent from parser.js
-   * @returns {Object} Result of transaction execution
+   * Add a transaction to the ledger
+   * Returns: { success, transaction, warnings, flags }
    */
-  process(intent) {
-    if (!intent) {
-      throw new Error('Invalid intent');
-    }
-
-    switch (intent.type) {
-      case 'sale':
-        return this.recordSale(intent);
-      case 'credit':
-        return this.recordCredit(intent);
-      case 'payment':
-        return this.recordPayment(intent);
-      case 'undo':
-        return this.undoLast();
-      case 'question':
-        return this.answerQuestion(intent);
-      default:
-        return {
-          success: false,
-          message: 'Unknown transaction type',
-          type: intent.type
-        };
-    }
-  }
-
-  /**
-   * Record a cash sale
-   */
-  recordSale(intent) {
-    const timestamp = new Date();
-    const items = intent.items || [];
-    let calculatedAmount = 0;
-    let profit = 0;
-
-    // Deduct stock and calculate item totals
-    for (const item of items) {
-      const prod = this.products[item.product];
-      const sellPrice = item.price || (prod ? prod.sellPrice : 0);
-      const costPrice = prod ? prod.costPrice : 0;
-      
-      calculatedAmount += sellPrice * item.qty;
-      profit += (sellPrice - costPrice) * item.qty;
-
-      if (prod) {
-        prod.stock -= item.qty;
-        prod.unitsSold += item.qty;
-      }
-    }
-
-    const finalAmount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculatedAmount;
-
-    const tx = {
-      id: this._generateId(),
-      type: 'sale',
-      timestamp,
-      customer: intent.customer || null,
-      items,
-      amount: finalAmount,
-      profit,
-      reverted: false
-    };
-
-    this.transactions.push(tx);
-
-    return {
-      success: true,
-      transaction: tx,
-      message: `Sale recorded: ₹${finalAmount}`
-    };
-  }
-
-  /**
-   * Record a credit transaction (udhaar)
-   */
-  recordCredit(intent) {
-    const customerName = intent.customer;
-    if (!customerName) {
-      return {
-        success: false,
-        message: 'Customer name is required for credit transactions'
-      };
-    }
-
-    const timestamp = new Date();
-    const items = intent.items || [];
-    let calculatedAmount = 0;
-    let profit = 0;
-
-    for (const item of items) {
-      const prod = this.products[item.product];
-      const sellPrice = item.price || (prod ? prod.sellPrice : 0);
-      const costPrice = prod ? prod.costPrice : 0;
-
-      calculatedAmount += sellPrice * item.qty;
-      profit += (sellPrice - costPrice) * item.qty;
-
-      if (prod) {
-        prod.stock -= item.qty;
-        prod.unitsSold += item.qty;
-      }
-    }
-
-    const finalAmount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculatedAmount;
-
-    // Update customer khata
-    const customer = this._getOrCreateCustomer(customerName);
-    customer.balance += finalAmount; // Amount customer owes
-
-    const tx = {
-      id: this._generateId(),
-      type: 'credit',
-      timestamp,
-      customer: customerName,
-      items,
-      amount: finalAmount,
-      profit,
-      reverted: false
-    };
-
-    customer.history.push(tx);
-    this.transactions.push(tx);
-
-    return {
-      success: true,
-      transaction: tx,
-      customerBalance: customer.balance,
-      message: `Credit recorded for ${customerName}: ₹${finalAmount}. Total balance: ₹${customer.balance}`
-    };
-  }
-
-  /**
-   * Record a debt repayment by a customer
-   */
-  recordPayment(intent) {
-    const customerName = intent.customer;
-    const amount = intent.amount || 0;
-
-    if (!customerName) {
-      return {
-        success: false,
-        message: 'Customer name is required for payment'
-      };
-    }
-
-    const customer = this._getOrCreateCustomer(customerName);
-    customer.balance -= amount;
-
-    const tx = {
-      id: this._generateId(),
-      type: 'payment',
-      timestamp: new Date(),
-      customer: customerName,
-      amount,
-      profit: 0,
-      reverted: false
-    };
-
-    customer.history.push(tx);
-    this.transactions.push(tx);
-
-    return {
-      success: true,
-      transaction: tx,
-      customerBalance: customer.balance,
-      message: `Payment of ₹${amount} received from ${customerName}. Remaining balance: ₹${customer.balance}`
-    };
-  }
-
-  /**
-   * Undo last non-reverted transaction
-   */
-  undoLast() {
-    for (let i = this.transactions.length - 1; i >= 0; i--) {
-      const tx = this.transactions[i];
-      if (!tx.reverted) {
-        tx.reverted = true;
-
-        // Rollback stock
-        if (tx.items && tx.items.length > 0) {
-          for (const item of tx.items) {
-            const prod = this.products[item.product];
-            if (prod) {
-              prod.stock += item.qty;
-              prod.unitsSold = Math.max(0, prod.unitsSold - item.qty);
-            }
-          }
-        }
-
-        // Rollback customer balance
-        if (tx.customer) {
-          const cust = this.customers.get(tx.customer);
-          if (cust) {
-            if (tx.type === 'credit') {
-              cust.balance -= tx.amount;
-            } else if (tx.type === 'payment') {
-              cust.balance += tx.amount;
-            }
-          }
-        }
-
-        return {
-          success: true,
-          revertedTransaction: tx,
-          message: `Reverted transaction ${tx.id} (${tx.type} ₹${tx.amount})`
-        };
-      }
-    }
-
-    return {
+  addTransaction(parsedIntent) {
+    const result = {
       success: false,
-      message: 'No transactions to undo'
+      transaction: null,
+      warnings: [],
+      flags: []
     };
+
+    try {
+      let transaction;
+
+      switch (parsedIntent.type) {
+        case 'sale':
+          transaction = this.createSale(parsedIntent);
+          break;
+        case 'credit':
+          transaction = this.createCredit(parsedIntent);
+          break;
+        case 'payment':
+          transaction = this.createPayment(parsedIntent);
+          break;
+        case 'undo':
+          transaction = this.createUndo();
+          break;
+        default:
+          result.warnings.push(`Unknown transaction type: ${parsedIntent.type}`);
+          return result;
+      }
+
+      // Validate transaction
+      const validation = this.validateTransaction(transaction);
+      if (!validation.valid) {
+        result.warnings.push(...validation.errors);
+        result.flags.push('check_later');
+
+        // Still save but flag it
+        this.checkLater.push({
+          transaction,
+          errors: validation.errors,
+          timestamp: Date.now()
+        });
+      }
+
+      // Apply transaction
+      this.applyTransaction(transaction);
+
+      result.success = true;
+      result.transaction = transaction;
+      result.flags = [...result.flags, ...(transaction.flags || [])];
+
+      return result;
+
+    } catch (error) {
+      result.warnings.push(`Error processing transaction: ${error.message}`);
+      return result;
+    }
   }
 
   /**
-   * Answers a business question
+   * Create sale transaction
    */
-  answerQuestion(intent) {
-    const flags = intent.flags || [];
-
-    if (flags.includes('profit_question')) {
-      const profitData = this.getProfitSummary();
-      return {
-        success: true,
-        type: 'profit_answer',
-        data: profitData,
-        message: `Total profit is ₹${profitData.totalProfit} on revenue of ₹${profitData.totalRevenue}`
-      };
-    }
-
-    if (flags.includes('loss_question')) {
-      const slow = this.getSlowestSeller();
-      return {
-        success: true,
-        type: 'loss_answer',
-        slowestSeller: slow,
-        message: slow ? `Slowest seller is ${slow.name} (${slow.unitsSold} sold)` : 'No sales recorded yet'
-      };
-    }
-
-    if (flags.includes('stock_question')) {
-      const stock = this.getStockList();
-      return {
-        success: true,
-        type: 'stock_answer',
-        stock,
-        message: `Current stock: ${stock.map(s => `${s.name}: ${s.stock} ${s.unit}`).join(', ')}`
-      };
-    }
-
-    // Default today's summary
-    const summary = this.getTodaySummary();
-    return {
-      success: true,
-      type: 'summary_answer',
-      summary,
-      message: `Today: ₹${summary.totalSales} sales, ₹${summary.totalCredit} credit, ₹${summary.totalPayments} collected. Profit: ₹${summary.totalProfit}`
+  createSale(intent) {
+    const transaction = {
+      id: this.generateId(),
+      type: 'sale',
+      timestamp: Date.now(),
+      customer: intent.customer,
+      items: intent.items,
+      amount: intent.amount,
+      flags: intent.flags || []
     };
+
+    return transaction;
   }
 
   /**
-   * Customer khata details
+   * Create credit transaction
    */
-  getCustomerBalance(customerName) {
-    const cust = this.customers.get(customerName);
-    return cust ? cust.balance : 0;
-  }
+  createCredit(intent) {
+    const transaction = {
+      id: this.generateId(),
+      type: 'credit',
+      timestamp: Date.now(),
+      customer: intent.customer,
+      items: intent.items,
+      amount: intent.amount,
+      flags: [...(intent.flags || []), 'credit']
+    };
 
-  getCustomerHistory(customerName) {
-    const cust = this.customers.get(customerName);
-    return cust ? cust.history : [];
-  }
-
-  getAllCustomers() {
-    const list = [];
-    for (const [name, data] of this.customers.entries()) {
-      list.push({
-        name,
-        balance: data.balance,
-        transactionsCount: data.history.length
+    // Ensure customer exists
+    if (intent.customer && !this.customers.has(intent.customer)) {
+      this.customers.set(intent.customer, {
+        name: intent.customer,
+        balance: 0,
+        createdAt: Date.now()
       });
     }
-    return list;
+
+    return transaction;
   }
 
   /**
-   * Inventory helpers
+   * Create payment transaction
    */
-  getStock(productKey) {
-    return this.products[productKey] || null;
-  }
+  createPayment(intent) {
+    const transaction = {
+      id: this.generateId(),
+      type: 'payment',
+      timestamp: Date.now(),
+      customer: intent.customer,
+      amount: intent.amount,
+      flags: intent.flags || []
+    };
 
-  getStockList() {
-    return Object.entries(this.products).map(([key, p]) => ({
-      key,
-      name: p.name,
-      stock: p.stock,
-      unit: p.unit,
-      unitsSold: p.unitsSold,
-      sellPrice: p.sellPrice
-    }));
-  }
-
-  getSlowestSeller() {
-    const items = Object.values(this.products);
-    if (items.length === 0) return null;
-    return items.reduce((slowest, cur) => (cur.unitsSold < slowest.unitsSold ? cur : slowest), items[0]);
-  }
-
-  getTopSeller() {
-    const items = Object.values(this.products);
-    if (items.length === 0) return null;
-    return items.reduce((top, cur) => (cur.unitsSold > top.unitsSold ? cur : top), items[0]);
+    return transaction;
   }
 
   /**
-   * Profit & Sales summaries
+   * Create undo/reversal transaction
    */
-  getProfitSummary() {
-    let totalRevenue = 0;
-    let totalProfit = 0;
+  createUndo() {
+    if (this.transactions.length === 0) {
+      throw new Error('No transactions to undo');
+    }
 
-    for (const tx of this.transactions) {
-      if (!tx.reverted && (tx.type === 'sale' || tx.type === 'credit')) {
-        totalRevenue += tx.amount;
-        totalProfit += tx.profit || 0;
+    const lastTransaction = this.transactions[this.transactions.length - 1];
+
+    // Create reversal transaction
+    const reversal = {
+      id: this.generateId(),
+      type: 'reversal',
+      timestamp: Date.now(),
+      originalTransactionId: lastTransaction.id,
+      customer: lastTransaction.customer,
+      items: lastTransaction.items?.map(item => ({
+        ...item,
+        qty: -item.qty // Negative quantity reverses the sale
+      })) || [],
+      amount: -(lastTransaction.amount || 0), // Negative amount
+      flags: ['reversal', 'undo']
+    };
+
+    return reversal;
+  }
+
+  /**
+   * Validate transaction before applying
+   */
+  validateTransaction(transaction) {
+    const errors = [];
+
+    // Check required fields
+    if (!transaction.type) {
+      errors.push('Missing transaction type');
+    }
+
+    if (!transaction.amount && transaction.type !== 'reversal') {
+      errors.push('Missing amount');
+    }
+
+    // For sales/credits, check items
+    if ((transaction.type === 'sale' || transaction.type === 'credit') && 
+        (!transaction.items || transaction.items.length === 0)) {
+      errors.push('No items in sale/credit');
+    }
+
+    // Check stock availability for sales
+    if (transaction.type === 'sale' && transaction.items) {
+      for (const item of transaction.items) {
+        const product = this.products.get(item.product);
+        if (product && product.stock < item.qty) {
+          errors.push(`Insufficient stock for ${item.product}: have ${product.stock}, need ${item.qty}`);
+        }
       }
     }
 
-    return { totalRevenue, totalProfit };
-  }
-
-  getTodaySummary() {
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-    let totalSales = 0;
-    let totalCredit = 0;
-    let totalPayments = 0;
-    let totalProfit = 0;
-    let txCount = 0;
-
-    for (const tx of this.transactions) {
-      if (tx.reverted) continue;
-      const txTime = new Date(tx.timestamp).getTime();
-      if (txTime >= startOfDay) {
-        txCount++;
-        if (tx.type === 'sale') totalSales += tx.amount;
-        if (tx.type === 'credit') totalCredit += tx.amount;
-        if (tx.type === 'payment') totalPayments += tx.amount;
-        totalProfit += tx.profit || 0;
+    // Check customer balance for payments
+    if (transaction.type === 'payment' && transaction.customer) {
+      const customer = this.customers.get(transaction.customer);
+      if (customer && customer.balance < transaction.amount) {
+        errors.push(`Payment exceeds balance: balance ${customer.balance}, payment ${transaction.amount}`);
       }
     }
 
     return {
-      totalSales,
-      totalCredit,
-      totalPayments,
-      totalProfit,
-      transactionCount: txCount
+      valid: errors.length === 0,
+      errors
     };
   }
 
   /**
-   * Export / Import ledger state
+   * Apply transaction to update state
+   */
+  applyTransaction(transaction) {
+    // Add to transaction log
+    this.transactions.push(transaction);
+
+    switch (transaction.type) {
+      case 'sale':
+        this.applySale(transaction);
+        break;
+      case 'credit':
+        this.applyCredit(transaction);
+        break;
+      case 'payment':
+        this.applyPayment(transaction);
+        break;
+      case 'reversal':
+        this.applyReversal(transaction);
+        break;
+    }
+  }
+
+  /**
+   * Apply sale transaction
+   */
+  applySale(transaction) {
+    // Update stock
+    if (transaction.items) {
+      for (const item of transaction.items) {
+        const product = this.products.get(item.product);
+        if (product) {
+          product.stock -= item.qty;
+        }
+      }
+    }
+  }
+
+  /**
+   * Apply credit transaction
+   */
+  applyCredit(transaction) {
+    // Update stock (same as sale)
+    if (transaction.items) {
+      for (const item of transaction.items) {
+        const product = this.products.get(item.product);
+        if (product) {
+          product.stock -= item.qty;
+        }
+      }
+    }
+
+    // Update customer balance
+    if (transaction.customer) {
+      const customer = this.customers.get(transaction.customer);
+      if (customer) {
+        customer.balance += transaction.amount;
+      }
+    }
+  }
+
+  /**
+   * Apply payment transaction
+   */
+  applyPayment(transaction) {
+    if (transaction.customer) {
+      const customer = this.customers.get(transaction.customer);
+      if (customer) {
+        customer.balance -= transaction.amount;
+      }
+    }
+  }
+
+  /**
+   * Apply reversal transaction
+   */
+  applyReversal(transaction) {
+    // Reverse stock changes
+    if (transaction.items) {
+      for (const item of transaction.items) {
+        const product = this.products.get(item.product);
+        if (product) {
+          product.stock -= item.qty; // item.qty is negative, so this adds back
+        }
+      }
+    }
+
+    // Reverse customer balance if applicable
+    if (transaction.customer && transaction.originalTransactionId) {
+      const originalTx = this.transactions.find(t => t.id === transaction.originalTransactionId);
+      if (originalTx && originalTx.type === 'credit') {
+        const customer = this.customers.get(transaction.customer);
+        if (customer) {
+          customer.balance -= transaction.amount; // amount is negative, so this subtracts
+        }
+      }
+    }
+  }
+
+  /**
+   * Calculate profit for a date range
+   */
+  calculateProfit(startDate, endDate) {
+    let revenue = 0;
+    let costOfGoods = 0;
+    let expenses = 0;
+
+    for (const tx of this.transactions) {
+      if (tx.timestamp >= startDate && tx.timestamp <= endDate) {
+        if (tx.type === 'sale' || tx.type === 'credit') {
+          revenue += tx.amount || 0;
+
+          // Calculate cost of goods sold
+          if (tx.items) {
+            for (const item of tx.items) {
+              const product = this.products.get(item.product);
+              if (product) {
+                costOfGoods += item.qty * product.costPrice;
+              }
+            }
+          }
+        } else if (tx.type === 'expense') {
+          expenses += tx.amount || 0;
+        }
+      }
+    }
+
+    return {
+      revenue,
+      costOfGoods,
+      expenses,
+      profit: revenue - costOfGoods - expenses
+    };
+  }
+
+  /**
+   * Get today's profit
+   */
+  getTodayProfit() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    return this.calculateProfit(today.getTime(), tomorrow.getTime());
+  }
+
+  /**
+   * Find where money is being lost (lowest margin or slowest seller)
+   */
+  findMoneyLoss() {
+    const productPerformance = new Map();
+
+    // Calculate performance for each product
+    for (const tx of this.transactions) {
+      if ((tx.type === 'sale' || tx.type === 'credit') && tx.items) {
+        for (const item of tx.items) {
+          if (!productPerformance.has(item.product)) {
+            productPerformance.set(item.product, {
+              totalSold: 0,
+              totalRevenue: 0,
+              totalCost: 0,
+              lastSale: 0
+            });
+          }
+
+          const perf = productPerformance.get(item.product);
+          const product = this.products.get(item.product);
+
+          perf.totalSold += item.qty;
+          perf.totalRevenue += item.qty * (product?.sellPrice || 0);
+          perf.totalCost += item.qty * (product?.costPrice || 0);
+          perf.lastSale = Math.max(perf.lastSale, tx.timestamp);
+        }
+      }
+    }
+
+    // Find lowest margin
+    let lowestMargin = null;
+    let lowestMarginProduct = null;
+
+    for (const [product, perf] of productPerformance) {
+      const margin = perf.totalRevenue > 0 ? 
+        (perf.totalRevenue - perf.totalCost) / perf.totalRevenue : 0;
+
+      if (lowestMargin === null || margin < lowestMargin) {
+        lowestMargin = margin;
+        lowestMarginProduct = product;
+      }
+    }
+
+    // Find slowest seller (oldest last sale)
+    let slowestSeller = null;
+    let oldestLastSale = Infinity;
+
+    for (const [product, perf] of productPerformance) {
+      if (perf.lastSale < oldestLastSale) {
+        oldestLastSale = perf.lastSale;
+        slowestSeller = product;
+      }
+    }
+
+    return {
+      lowestMarginProduct,
+      lowestMargin,
+      slowestSeller,
+      details: Array.from(productPerformance.entries()).map(([name, perf]) => ({
+        name,
+        ...perf,
+        margin: perf.totalRevenue > 0 ? 
+          ((perf.totalRevenue - perf.totalCost) / perf.totalRevenue * 100).toFixed(1) + '%' : '0%'
+      }))
+    };
+  }
+
+  /**
+   * Get customer balance
+   */
+  getCustomerBalance(customerName) {
+    const customer = this.customers.get(customerName);
+    return customer ? customer.balance : 0;
+  }
+
+  /**
+   * Get current stock for a product
+   */
+  getProductStock(productName) {
+    const product = this.products.get(productName);
+    return product ? product.stock : 0;
+  }
+
+  /**
+   * Export ledger state for persistence
    */
   exportState() {
     return {
       transactions: this.transactions,
       customers: Array.from(this.customers.entries()),
-      products: this.products
+      products: Array.from(this.products.entries()),
+      checkLater: this.checkLater,
+      exportedAt: Date.now()
     };
   }
 
-  loadState(state) {
-    if (!state) return;
+  /**
+   * Import ledger state from persistence
+   */
+  importState(state) {
     this.transactions = state.transactions || [];
     this.customers = new Map(state.customers || []);
-    this.products = state.products || this.products;
+    this.products = new Map(state.products || []);
+    this.checkLater = state.checkLater || [];
   }
 
-  _getOrCreateCustomer(name) {
-    if (!this.customers.has(name)) {
-      this.customers.set(name, {
-        name,
-        balance: 0,
-        history: []
-      });
-    }
-    return this.customers.get(name);
+  /**
+   * Generate unique ID
+   */
+  generateId() {
+    return `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   }
 
-  _generateId() {
-    return 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+  /**
+   * Get all transactions
+   */
+  getTransactions() {
+    return [...this.transactions];
+  }
+
+  /**
+   * Get recent transactions (last N)
+   */
+  getRecentTransactions(count = 5) {
+    return this.transactions.slice(-count).reverse();
   }
 }

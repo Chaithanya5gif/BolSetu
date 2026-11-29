@@ -3,59 +3,54 @@ import assert from 'node:assert/strict';
 import { Ledger } from '../engine/ledger.js';
 import { parseInput } from '../engine/parser.js';
 
-test('Ledger processes cash sales and updates stock and profit', () => {
+test('Ledger adds sale transaction and updates product stock', () => {
   const ledger = new Ledger();
   const intent = parseInput('2 doodh 1 kilo cheeni');
-  const res = ledger.process(intent);
+  const res = ledger.addTransaction(intent);
 
   assert.equal(res.success, true);
   assert.equal(res.transaction.amount, 165);
-  // Milk: (60-50)*2 = 20, Sugar: (45-40)*1 = 5 => 25 profit
-  assert.equal(res.transaction.profit, 25);
-  
-  const milk = ledger.getStock('milk');
-  assert.equal(milk.stock, 18); // 20 - 2
-  assert.equal(milk.unitsSold, 2);
+  assert.equal(ledger.getProductStock('milk'), 18);
+  assert.equal(ledger.getProductStock('sugar'), 9);
 });
 
-test('Ledger records credit and updates customer khata', () => {
+test('Ledger adds credit transaction and creates customer balance', () => {
   const ledger = new Ledger();
   const intent = parseInput('Ramesh ne 2 doodh udhaar liya');
-  const res = ledger.process(intent);
+  const res = ledger.addTransaction(intent);
 
   assert.equal(res.success, true);
-  assert.equal(res.customerBalance, 120);
   assert.equal(ledger.getCustomerBalance('Ramesh'), 120);
 });
 
-test('Ledger records customer payment and reduces balance', () => {
+test('Ledger adds payment and reduces customer balance', () => {
   const ledger = new Ledger();
-  ledger.process(parseInput('Ramesh ne 500 ka udhaar liya'));
+  ledger.addTransaction(parseInput('Ramesh ne 500 ka udhaar liya'));
   assert.equal(ledger.getCustomerBalance('Ramesh'), 500);
 
-  const payRes = ledger.process(parseInput('Ramesh ne 200 diya'));
-  assert.equal(payRes.success, true);
+  const res = ledger.addTransaction(parseInput('Ramesh ne 200 diya'));
+  assert.equal(res.success, true);
   assert.equal(ledger.getCustomerBalance('Ramesh'), 300);
 });
 
-test('Ledger undo rolls back transactions and inventory', () => {
+test('Ledger undo creates reversal transaction and reverses stock changes', () => {
   const ledger = new Ledger();
-  ledger.process(parseInput('2 doodh'));
-  assert.equal(ledger.getStock('milk').stock, 18);
+  ledger.addTransaction(parseInput('2 doodh'));
+  assert.equal(ledger.getProductStock('milk'), 18);
 
-  const undoRes = ledger.process(parseInput('galat entry'));
-  assert.equal(undoRes.success, true);
-  assert.equal(ledger.getStock('milk').stock, 20);
+  const undoIntent = parseInput('galat entry');
+  const res = ledger.addTransaction(undoIntent);
+  assert.equal(res.success, true);
+  assert.equal(res.transaction.type, 'reversal');
+  assert.equal(ledger.getProductStock('milk'), 20);
 });
 
-test('Ledger answers profit and stock queries', () => {
+test('Ledger calculates profit and finds money loss metrics', () => {
   const ledger = new Ledger();
-  ledger.process(parseInput('2 doodh'));
-  const qProfit = ledger.process(parseInput('aaj ka profit kitna hai'));
-  assert.equal(qProfit.success, true);
-  assert.equal(qProfit.data.totalProfit, 20);
+  ledger.addTransaction(parseInput('2 doodh')); // Milk revenue: 120, cost: 100 => profit 20
+  const profit = ledger.getTodayProfit();
+  assert.equal(profit.profit, 20);
 
-  const qStock = ledger.process(parseInput('stock kitna hai'));
-  assert.equal(qStock.success, true);
-  assert.ok(qStock.stock.length > 0);
+  const lossAnalysis = ledger.findMoneyLoss();
+  assert.ok(lossAnalysis.details.length > 0);
 });
