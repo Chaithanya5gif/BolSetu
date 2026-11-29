@@ -1,0 +1,9 @@
+{
+  "name": "bolsetu",
+  "version": "0.1.0",
+  "description": "BolSetu language processing engine and store",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
