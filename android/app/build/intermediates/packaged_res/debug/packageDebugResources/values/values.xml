@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#0B1120</color>
+    <color name="nav_bar">#0B1120</color>
+    <color name="primary">#0284C7</color>
+    <string name="app_name">BolSetu</string>
+    <style name="Theme.BolSetu" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/nav_bar</item>
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

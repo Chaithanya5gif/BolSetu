@@ -1,490 +1,515 @@
-// engine/ledger.js - Core business logic: transactions, balances, stock, profit
+// engine/ledger.js - Core business logic: append-only ledger, derived state, undo reversal, profit & loss
 
 import { DEFAULT_PRODUCTS } from './dictionary.js';
 
-/**
- * Ledger class - manages all financial operations
- * Append-only transaction log with derived state
- */
 export class Ledger {
-  constructor() {
+  constructor(initialProducts = DEFAULT_PRODUCTS) {
+    this.initialProducts = initialProducts;
     this.transactions = [];
     this.customers = new Map();
     this.products = new Map();
     this.checkLater = [];
 
-    // Initialize default products
-    for (const [key, product] of Object.entries(DEFAULT_PRODUCTS)) {
-      this.products.set(key, { ...product });
+    this._initializeProducts();
+  }
+
+  _initializeProducts() {
+    this.products.clear();
+    for (const [key, p] of Object.entries(this.initialProducts)) {
+      this.products.set(key, {
+        name: p.name,
+        sellPrice: p.sellPrice,
+        costPrice: p.costPrice,
+        unit: p.unit,
+        stock: p.stock,
+        unitsSold: 0
+      });
     }
   }
 
   /**
-   * Add a transaction to the ledger
-   * Returns: { success, transaction, warnings, flags }
+   * Add a transaction from parsed intent
+   * Returns: { success, transaction, warnings, flags, spokenText, cardTitle }
    */
-  addTransaction(parsedIntent) {
+  addTransaction(intent) {
     const result = {
       success: false,
       transaction: null,
       warnings: [],
-      flags: []
+      flags: [...(intent.flags || [])],
+      spokenText: '',
+      cardTitle: ''
     };
 
-    try {
-      let transaction;
+    if (!intent) {
+      result.warnings.push('Invalid intent');
+      return result;
+    }
 
-      switch (parsedIntent.type) {
-        case 'sale':
-          transaction = this.createSale(parsedIntent);
-          break;
-        case 'credit':
-          transaction = this.createCredit(parsedIntent);
-          break;
-        case 'payment':
-          transaction = this.createPayment(parsedIntent);
-          break;
-        case 'undo':
-          transaction = this.createUndo();
-          break;
-        default:
-          result.warnings.push(`Unknown transaction type: ${parsedIntent.type}`);
-          return result;
+    try {
+      if (intent.type === 'undo') {
+        return this.createReversal();
       }
 
-      // Validate transaction
-      const validation = this.validateTransaction(transaction);
-      if (!validation.valid) {
-        result.warnings.push(...validation.errors);
-        result.flags.push('check_later');
+      if (intent.type === 'question') {
+        return this.handleQuestion(intent);
+      }
 
-        // Still save but flag it
+      if (intent.type === 'unknown') {
+        result.warnings.push(intent.message || "I didn't understand. Please say it like: 2 doodh");
+        result.flags.push('not_understood');
+        result.spokenText = intent.message || "I didn't understand. Please say it like: 2 doodh";
+        return result;
+      }
+
+      let tx = null;
+      if (intent.type === 'sale') {
+        tx = this._buildSale(intent);
+      } else if (intent.type === 'credit') {
+        tx = this._buildCredit(intent);
+      } else if (intent.type === 'payment') {
+        tx = this._buildPayment(intent);
+      } else {
+        result.warnings.push(`Unsupported type: ${intent.type}`);
+        return result;
+      }
+
+      // Check for warnings and flags
+      const validation = this.validateTransaction(tx);
+      if (validation.warnings.length > 0) {
+        result.warnings.push(...validation.warnings);
+        result.flags.push('check_later');
+        tx.flags = Array.from(new Set([...tx.flags, 'check_later', ...validation.flags]));
         this.checkLater.push({
-          transaction,
-          errors: validation.errors,
-          timestamp: Date.now()
+          transaction: tx,
+          reasons: validation.warnings,
+          timestamp: tx.timestamp
         });
       }
 
-      // Apply transaction
-      this.applyTransaction(transaction);
+      // Apply to append-only log and state
+      this.applyTransaction(tx);
 
       result.success = true;
-      result.transaction = transaction;
-      result.flags = [...result.flags, ...(transaction.flags || [])];
+      result.transaction = tx;
+      result.flags = Array.from(new Set([...result.flags, ...tx.flags]));
+
+      // Speech audio: speaks only the total
+      if (tx.amount) {
+        result.spokenText = `₹${tx.amount}`;
+      } else {
+        result.spokenText = 'Done';
+      }
+
+      // Card title
+      result.cardTitle = this._formatCardTitle(tx);
 
       return result;
 
-    } catch (error) {
-      result.warnings.push(`Error processing transaction: ${error.message}`);
+    } catch (err) {
+      result.warnings.push(err.message);
       return result;
     }
   }
 
-  /**
-   * Create sale transaction
-   */
-  createSale(intent) {
-    const transaction = {
+  _buildSale(intent) {
+    const items = (intent.items || []).map(it => ({ ...it }));
+    let calculated = 0;
+    let profit = 0;
+
+    for (const it of items) {
+      const p = this.products.get(it.product);
+      const sellPrice = it.price || (p ? p.sellPrice : 0);
+      const costPrice = p ? p.costPrice : 0;
+      calculated += sellPrice * it.qty;
+      profit += (sellPrice - costPrice) * it.qty;
+    }
+
+    const amount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculated;
+
+    return {
       id: this.generateId(),
       type: 'sale',
       timestamp: Date.now(),
-      customer: intent.customer,
-      items: intent.items,
-      amount: intent.amount,
-      flags: intent.flags || []
+      customer: intent.customer || null,
+      items,
+      amount,
+      profit,
+      flags: [...(intent.flags || [])]
     };
-
-    return transaction;
   }
 
-  /**
-   * Create credit transaction
-   */
-  createCredit(intent) {
-    const transaction = {
+  _buildCredit(intent) {
+    const items = (intent.items || []).map(it => ({ ...it }));
+    let calculated = 0;
+    let profit = 0;
+
+    for (const it of items) {
+      const p = this.products.get(it.product);
+      const sellPrice = it.price || (p ? p.sellPrice : 0);
+      const costPrice = p ? p.costPrice : 0;
+      calculated += sellPrice * it.qty;
+      profit += (sellPrice - costPrice) * it.qty;
+    }
+
+    const amount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculated;
+
+    return {
       id: this.generateId(),
       type: 'credit',
       timestamp: Date.now(),
-      customer: intent.customer,
-      items: intent.items,
-      amount: intent.amount,
+      customer: intent.customer || 'Unknown Customer',
+      items,
+      amount,
+      profit,
       flags: [...(intent.flags || []), 'credit']
     };
+  }
 
-    // Ensure customer exists
-    if (intent.customer && !this.customers.has(intent.customer)) {
-      this.customers.set(intent.customer, {
-        name: intent.customer,
+  _buildPayment(intent) {
+    return {
+      id: this.generateId(),
+      type: 'payment',
+      timestamp: Date.now(),
+      customer: intent.customer || 'Unknown Customer',
+      items: [],
+      amount: intent.amount || 0,
+      profit: 0,
+      flags: [...(intent.flags || [])]
+    };
+  }
+
+  createReversal() {
+    // Find last non-reversal transaction that has not already been reversed
+    const reversedIds = new Set(
+      this.transactions
+        .filter(t => t.type === 'reversal')
+        .map(t => t.originalTransactionId)
+    );
+
+    let target = null;
+    for (let i = this.transactions.length - 1; i >= 0; i--) {
+      const candidate = this.transactions[i];
+      if (candidate.type !== 'reversal' && !reversedIds.has(candidate.id)) {
+        target = candidate;
+        break;
+      }
+    }
+
+    if (!target) {
+      return {
+        success: false,
+        warnings: ['No transaction to undo'],
+        flags: [],
+        spokenText: 'Nothing to undo',
+        cardTitle: 'Nothing to undo'
+      };
+    }
+
+    const reversalTx = {
+      id: this.generateId(),
+      type: 'reversal',
+      timestamp: Date.now(),
+      originalTransactionId: target.id,
+      customer: target.customer,
+      items: (target.items || []).map(it => ({
+        ...it,
+        qty: -it.qty
+      })),
+      amount: -(target.amount || 0),
+      profit: -(target.profit || 0),
+      flags: ['reversal', 'undo']
+    };
+
+    this.applyTransaction(reversalTx);
+
+    return {
+      success: true,
+      transaction: reversalTx,
+      reversedTarget: target,
+      warnings: [],
+      flags: ['reversal'],
+      spokenText: 'Entry reversed',
+      cardTitle: `↩️ Reversed: ${target.type.toUpperCase()} ₹${target.amount}`
+    };
+  }
+
+  validateTransaction(tx) {
+    const warnings = [];
+    const flags = [];
+
+    // Negative stock check
+    if (tx.items) {
+      for (const it of tx.items) {
+        const prod = this.products.get(it.product);
+        if (prod && it.product !== 'groceries' && prod.stock - it.qty < 0) {
+          warnings.push(`Low stock warning: ${prod.name} will be ${prod.stock - it.qty} (negative stock)`);
+          flags.push('negative_stock');
+        }
+      }
+    }
+
+    // Overpayment check
+    if (tx.type === 'payment' && tx.customer) {
+      const cust = this.customers.get(tx.customer);
+      const currentBalance = cust ? cust.balance : 0;
+      if (tx.amount > currentBalance) {
+        warnings.push(`Payment warning: ₹${tx.amount} exceeds customer balance ₹${currentBalance}`);
+        flags.push('overpayment');
+      }
+    }
+
+    return { warnings, flags };
+  }
+
+  applyTransaction(tx) {
+    this.transactions.push(tx);
+
+    if (tx.type === 'sale') {
+      this._applyStock(tx.items, 1);
+    } else if (tx.type === 'credit') {
+      this._applyStock(tx.items, 1);
+      this._updateCustomerBalance(tx.customer, tx.amount);
+    } else if (tx.type === 'payment') {
+      this._updateCustomerBalance(tx.customer, -tx.amount);
+    } else if (tx.type === 'reversal') {
+      // Reversal has items with negative qty, so adding them restores stock
+      if (tx.items) {
+        for (const it of tx.items) {
+          const prod = this.products.get(it.product);
+          if (prod && it.product !== 'groceries') {
+            prod.stock -= it.qty; // -(-qty) = +qty
+            prod.unitsSold = Math.max(0, prod.unitsSold + it.qty);
+          }
+        }
+      }
+      // Reversal has negative amount
+      const orig = this.transactions.find(t => t.id === tx.originalTransactionId);
+      if (orig && (orig.type === 'credit' || orig.type === 'payment')) {
+        if (orig.type === 'credit') {
+          this._updateCustomerBalance(tx.customer, tx.amount); // negative amount reduces balance
+        } else if (orig.type === 'payment') {
+          this._updateCustomerBalance(tx.customer, -tx.amount); // negative (-(-amount)) increases balance
+        }
+      }
+    }
+  }
+
+  _applyStock(items, sign = 1) {
+    if (!items) return;
+    for (const it of items) {
+      const prod = this.products.get(it.product);
+      if (prod && it.product !== 'groceries') {
+        prod.stock -= (it.qty * sign);
+        prod.unitsSold += (it.qty * sign);
+      }
+    }
+  }
+
+  _updateCustomerBalance(name, delta) {
+    if (!name) return;
+    if (!this.customers.has(name)) {
+      this.customers.set(name, {
+        name,
         balance: 0,
         createdAt: Date.now()
       });
     }
-
-    return transaction;
+    const c = this.customers.get(name);
+    c.balance += delta;
   }
 
-  /**
-   * Create payment transaction
-   */
-  createPayment(intent) {
-    const transaction = {
-      id: this.generateId(),
-      type: 'payment',
-      timestamp: Date.now(),
-      customer: intent.customer,
-      amount: intent.amount,
-      flags: intent.flags || []
-    };
+  handleQuestion(intent) {
+    const qType = intent.questionType || 'summary';
 
-    return transaction;
-  }
-
-  /**
-   * Create undo/reversal transaction
-   */
-  createUndo() {
-    if (this.transactions.length === 0) {
-      throw new Error('No transactions to undo');
+    if (qType === 'profit') {
+      const today = this.getTodayProfit();
+      return {
+        success: true,
+        type: 'question_answer',
+        data: today,
+        spokenText: `Today's profit is ₹${today.profit}`,
+        cardTitle: `📊 Today's Profit: ₹${today.profit} (Revenue ₹${today.revenue})`
+      };
     }
 
-    const lastTransaction = this.transactions[this.transactions.length - 1];
-
-    // Create reversal transaction
-    const reversal = {
-      id: this.generateId(),
-      type: 'reversal',
-      timestamp: Date.now(),
-      originalTransactionId: lastTransaction.id,
-      customer: lastTransaction.customer,
-      items: lastTransaction.items?.map(item => ({
-        ...item,
-        qty: -item.qty // Negative quantity reverses the sale
-      })) || [],
-      amount: -(lastTransaction.amount || 0), // Negative amount
-      flags: ['reversal', 'undo']
-    };
-
-    return reversal;
-  }
-
-  /**
-   * Validate transaction before applying
-   */
-  validateTransaction(transaction) {
-    const errors = [];
-
-    // Check required fields
-    if (!transaction.type) {
-      errors.push('Missing transaction type');
+    if (qType === 'loss') {
+      const loss = this.findMoneyLoss();
+      const product = loss.lowestMarginProduct || loss.slowestSeller || 'None';
+      const text = `Lowest margin product is ${product}`;
+      return {
+        success: true,
+        type: 'question_answer',
+        data: loss,
+        spokenText: text,
+        cardTitle: `📉 Losing money / Lowest margin: ${product}`
+      };
     }
 
-    if (!transaction.amount && transaction.type !== 'reversal') {
-      errors.push('Missing amount');
+    if (qType === 'stock') {
+      const stocks = this.getAllStock();
+      return {
+        success: true,
+        type: 'question_answer',
+        data: stocks,
+        spokenText: 'Stock details updated',
+        cardTitle: `📦 Stock checked (${stocks.length} items)`
+      };
     }
 
-    // For sales/credits, check items
-    if ((transaction.type === 'sale' || transaction.type === 'credit') && 
-        (!transaction.items || transaction.items.length === 0)) {
-      errors.push('No items in sale/credit');
-    }
-
-    // Check stock availability for sales
-    if (transaction.type === 'sale' && transaction.items) {
-      for (const item of transaction.items) {
-        const product = this.products.get(item.product);
-        if (product && product.stock < item.qty) {
-          errors.push(`Insufficient stock for ${item.product}: have ${product.stock}, need ${item.qty}`);
-        }
-      }
-    }
-
-    // Check customer balance for payments
-    if (transaction.type === 'payment' && transaction.customer) {
-      const customer = this.customers.get(transaction.customer);
-      if (customer && customer.balance < transaction.amount) {
-        errors.push(`Payment exceeds balance: balance ${customer.balance}, payment ${transaction.amount}`);
-      }
-    }
-
+    const summary = this.getTodayProfit();
     return {
-      valid: errors.length === 0,
-      errors
+      success: true,
+      type: 'question_answer',
+      data: summary,
+      spokenText: `Today's sales ₹${summary.revenue}, profit ₹${summary.profit}`,
+      cardTitle: `Today: Sales ₹${summary.revenue} | Profit ₹${summary.profit}`
     };
   }
 
-  /**
-   * Apply transaction to update state
-   */
-  applyTransaction(transaction) {
-    // Add to transaction log
-    this.transactions.push(transaction);
-
-    switch (transaction.type) {
-      case 'sale':
-        this.applySale(transaction);
-        break;
-      case 'credit':
-        this.applyCredit(transaction);
-        break;
-      case 'payment':
-        this.applyPayment(transaction);
-        break;
-      case 'reversal':
-        this.applyReversal(transaction);
-        break;
+  _formatCardTitle(tx) {
+    if (tx.type === 'sale') {
+      const itemsStr = tx.items.map(it => `${this.products.get(it.product)?.name || it.product} ${it.qty}${it.unit}`).join(' + ');
+      return `✓ ${itemsStr || 'Sale'} = ₹${tx.amount}`;
     }
+    if (tx.type === 'credit') {
+      return `✓ Credit: ${tx.customer} = ₹${tx.amount}`;
+    }
+    if (tx.type === 'payment') {
+      return `✓ Payment: ${tx.customer} paid ₹${tx.amount}`;
+    }
+    return `Transaction ₹${tx.amount}`;
   }
 
   /**
-   * Apply sale transaction
+   * Re-derive entire state from an append-only array of transactions
    */
-  applySale(transaction) {
-    // Update stock
-    if (transaction.items) {
-      for (const item of transaction.items) {
-        const product = this.products.get(item.product);
-        if (product) {
-          product.stock -= item.qty;
-        }
-      }
+  rebuildFromTransactions(transactionsList = []) {
+    this._initializeProducts();
+    this.customers.clear();
+    this.transactions = [];
+    this.checkLater = [];
+
+    for (const tx of transactionsList) {
+      this.applyTransaction(tx);
     }
   }
 
-  /**
-   * Apply credit transaction
-   */
-  applyCredit(transaction) {
-    // Update stock (same as sale)
-    if (transaction.items) {
-      for (const item of transaction.items) {
-        const product = this.products.get(item.product);
-        if (product) {
-          product.stock -= item.qty;
-        }
-      }
-    }
-
-    // Update customer balance
-    if (transaction.customer) {
-      const customer = this.customers.get(transaction.customer);
-      if (customer) {
-        customer.balance += transaction.amount;
-      }
-    }
-  }
-
-  /**
-   * Apply payment transaction
-   */
-  applyPayment(transaction) {
-    if (transaction.customer) {
-      const customer = this.customers.get(transaction.customer);
-      if (customer) {
-        customer.balance -= transaction.amount;
-      }
-    }
-  }
-
-  /**
-   * Apply reversal transaction
-   */
-  applyReversal(transaction) {
-    // Reverse stock changes
-    if (transaction.items) {
-      for (const item of transaction.items) {
-        const product = this.products.get(item.product);
-        if (product) {
-          product.stock -= item.qty; // item.qty is negative, so this adds back
-        }
-      }
-    }
-
-    // Reverse customer balance if applicable
-    if (transaction.customer && transaction.originalTransactionId) {
-      const originalTx = this.transactions.find(t => t.id === transaction.originalTransactionId);
-      if (originalTx && originalTx.type === 'credit') {
-        const customer = this.customers.get(transaction.customer);
-        if (customer) {
-          customer.balance -= transaction.amount; // amount is negative, so this subtracts
-        }
-      }
-    }
-  }
-
-  /**
-   * Calculate profit for a date range
-   */
-  calculateProfit(startDate, endDate) {
-    let revenue = 0;
-    let costOfGoods = 0;
-    let expenses = 0;
-
-    for (const tx of this.transactions) {
-      if (tx.timestamp >= startDate && tx.timestamp <= endDate) {
-        if (tx.type === 'sale' || tx.type === 'credit') {
-          revenue += tx.amount || 0;
-
-          // Calculate cost of goods sold
-          if (tx.items) {
-            for (const item of tx.items) {
-              const product = this.products.get(item.product);
-              if (product) {
-                costOfGoods += item.qty * product.costPrice;
-              }
-            }
-          }
-        } else if (tx.type === 'expense') {
-          expenses += tx.amount || 0;
-        }
-      }
-    }
-
-    return {
-      revenue,
-      costOfGoods,
-      expenses,
-      profit: revenue - costOfGoods - expenses
-    };
-  }
-
-  /**
-   * Get today's profit
-   */
   getTodayProfit() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const start = today.getTime();
+    const end = start + 86400000;
 
-    return this.calculateProfit(today.getTime(), tomorrow.getTime());
-  }
+    let revenue = 0;
+    let costOfGoods = 0;
+    let profit = 0;
 
-  /**
-   * Find where money is being lost (lowest margin or slowest seller)
-   */
-  findMoneyLoss() {
-    const productPerformance = new Map();
-
-    // Calculate performance for each product
     for (const tx of this.transactions) {
-      if ((tx.type === 'sale' || tx.type === 'credit') && tx.items) {
-        for (const item of tx.items) {
-          if (!productPerformance.has(item.product)) {
-            productPerformance.set(item.product, {
-              totalSold: 0,
-              totalRevenue: 0,
-              totalCost: 0,
-              lastSale: 0
-            });
-          }
-
-          const perf = productPerformance.get(item.product);
-          const product = this.products.get(item.product);
-
-          perf.totalSold += item.qty;
-          perf.totalRevenue += item.qty * (product?.sellPrice || 0);
-          perf.totalCost += item.qty * (product?.costPrice || 0);
-          perf.lastSale = Math.max(perf.lastSale, tx.timestamp);
+      if (tx.timestamp >= start && tx.timestamp <= end) {
+        if (tx.type === 'sale' || tx.type === 'credit') {
+          revenue += (tx.amount || 0);
+          profit += (tx.profit || 0);
+          costOfGoods += ((tx.amount || 0) - (tx.profit || 0));
+        } else if (tx.type === 'reversal') {
+          revenue += (tx.amount || 0); // amount is negative
+          profit += (tx.profit || 0);   // profit is negative
         }
       }
     }
 
-    // Find lowest margin
-    let lowestMargin = null;
-    let lowestMarginProduct = null;
+    return { revenue, costOfGoods, profit };
+  }
 
-    for (const [product, perf] of productPerformance) {
-      const margin = perf.totalRevenue > 0 ? 
-        (perf.totalRevenue - perf.totalCost) / perf.totalRevenue : 0;
+  findMoneyLoss() {
+    const productStats = new Map();
 
-      if (lowestMargin === null || margin < lowestMargin) {
-        lowestMargin = margin;
-        lowestMarginProduct = product;
+    for (const [key, p] of this.products.entries()) {
+      if (key === 'groceries') continue;
+      productStats.set(key, {
+        name: p.name,
+        totalSold: 0,
+        revenue: 0,
+        cost: 0,
+        margin: p.sellPrice > 0 ? (p.sellPrice - p.costPrice) / p.sellPrice : 0
+      });
+    }
+
+    for (const tx of this.transactions) {
+      if ((tx.type === 'sale' || tx.type === 'credit') && tx.items) {
+        for (const it of tx.items) {
+          const stats = productStats.get(it.product);
+          if (stats) {
+            stats.totalSold += it.qty;
+            stats.revenue += it.qty * (it.price || 0);
+          }
+        }
       }
     }
 
-    // Find slowest seller (oldest last sale)
-    let slowestSeller = null;
-    let oldestLastSale = Infinity;
+    let lowestMarginProduct = null;
+    let lowestMargin = Infinity;
 
-    for (const [product, perf] of productPerformance) {
-      if (perf.lastSale < oldestLastSale) {
-        oldestLastSale = perf.lastSale;
-        slowestSeller = product;
+    for (const [key, stats] of productStats.entries()) {
+      if (stats.margin < lowestMargin) {
+        lowestMargin = stats.margin;
+        lowestMarginProduct = stats.name;
+      }
+    }
+
+    // Slowest seller (least sold)
+    let slowestSeller = null;
+    let minSold = Infinity;
+
+    for (const [key, stats] of productStats.entries()) {
+      if (stats.totalSold < minSold) {
+        minSold = stats.totalSold;
+        slowestSeller = stats.name;
       }
     }
 
     return {
       lowestMarginProduct,
       lowestMargin,
-      slowestSeller,
-      details: Array.from(productPerformance.entries()).map(([name, perf]) => ({
-        name,
-        ...perf,
-        margin: perf.totalRevenue > 0 ? 
-          ((perf.totalRevenue - perf.totalCost) / perf.totalRevenue * 100).toFixed(1) + '%' : '0%'
-      }))
+      slowestSeller
     };
   }
 
-  /**
-   * Get customer balance
-   */
-  getCustomerBalance(customerName) {
-    const customer = this.customers.get(customerName);
-    return customer ? customer.balance : 0;
+  getCustomerBalance(name) {
+    const c = this.customers.get(name);
+    return c ? c.balance : 0;
   }
 
-  /**
-   * Get current stock for a product
-   */
-  getProductStock(productName) {
-    const product = this.products.get(productName);
-    return product ? product.stock : 0;
+  getProductStock(productKey) {
+    const p = this.products.get(productKey);
+    return p ? p.stock : 0;
   }
 
-  /**
-   * Export ledger state for persistence
-   */
-  exportState() {
-    return {
-      transactions: this.transactions,
-      customers: Array.from(this.customers.entries()),
-      products: Array.from(this.products.entries()),
-      checkLater: this.checkLater,
-      exportedAt: Date.now()
-    };
+  getAllStock() {
+    return Array.from(this.products.entries()).map(([key, p]) => ({
+      key,
+      name: p.name,
+      stock: p.stock,
+      unit: p.unit,
+      costPrice: p.costPrice,
+      sellPrice: p.sellPrice,
+      unitsSold: p.unitsSold
+    }));
   }
 
-  /**
-   * Import ledger state from persistence
-   */
-  importState(state) {
-    this.transactions = state.transactions || [];
-    this.customers = new Map(state.customers || []);
-    this.products = new Map(state.products || []);
-    this.checkLater = state.checkLater || [];
+  getAllCustomers() {
+    return Array.from(this.customers.values());
   }
 
-  /**
-   * Generate unique ID
-   */
+  getRecentTransactions(limit = 5) {
+    return this.transactions.slice(-limit).reverse();
+  }
+
   generateId() {
-    return `tx_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    return 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
   }
 
-  /**
-   * Get all transactions
-   */
-  getTransactions() {
+  exportTransactions() {
     return [...this.transactions];
-  }
-
-  /**
-   * Get recent transactions (last N)
-   */
-  getRecentTransactions(count = 5) {
-    return this.transactions.slice(-count).reverse();
   }
 }

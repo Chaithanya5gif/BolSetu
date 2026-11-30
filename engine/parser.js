@@ -5,29 +5,42 @@ import {
   extractNumbers,
   normalizeProduct,
   normalizeUnit,
-  isCreditIntent,
-  isPaymentIntent,
-  isUndoRequest,
-  isQuestion,
   detectLanguage,
-  DEFAULT_PRODUCTS
+  CREDIT_KEYWORDS,
+  PAYMENT_KEYWORDS,
+  UNDO_KEYWORDS,
+  QUESTION_KEYWORDS,
+  DEFAULT_PRODUCTS,
+  NUMBER_WORDS
 } from './dictionary.js';
 
+// Common Indian customer names list for matching and fuzzy distance
+const KNOWN_NAMES = [
+  'ramesh', 'suresh', 'mahesh', 'ganesh', 'rajesh', 'dinesh',
+  'amit', 'rahul', 'vikram', 'sanjay', 'vijay', 'anil', 'sunil',
+  'manoj', 'prakash', 'deepak', 'ashok', 'mohan', 'sohan', 'rohan',
+  'mohit', 'rohit', 'kapil', 'arun', 'varun', 'tarun', 'naveen',
+  'pawan', 'kiran', 'geeta', 'seeta', 'sita', 'meena', 'reena',
+  'priya', 'pooja', 'anita', 'sunita', 'radha', 'shyam'
+];
+
 /**
- * Parse voice input into structured intent
- * Returns: {type, customer, items, amount, lang, confidence, flags}
+ * Parse voice input into structured transaction intent
+ * @param {string} text Raw voice / typed text
+ * @param {Array<string>} existingCustomers Optional array of known customer names
+ * @returns {Object} Structured intent object
  */
-export function parseInput(text) {
+export function parseInput(text, existingCustomers = []) {
   if (!text || !text.trim()) {
-    return createUnknown('Empty input');
+    return createUnknown('Empty input', 'en');
   }
 
-  const originalText = text;
-  const cleaned = cleanInput(text);
+  const originalText = text.trim();
   const lang = detectLanguage(originalText);
+  const cleaned = cleanInput(originalText);
 
-  // Check for special intents first
-  if (isUndoRequest(cleaned)) {
+  // 1. Undo Intent Check
+  if (isUndo(cleaned)) {
     return {
       type: 'undo',
       customer: null,
@@ -39,335 +52,357 @@ export function parseInput(text) {
     };
   }
 
+  // 2. Question Intent Check
   if (isQuestion(cleaned)) {
-    return parseQuestion(cleaned, lang);
+    return parseQuestionIntent(cleaned, lang);
   }
 
-  if (isPaymentIntent(cleaned)) {
-    return parsePayment(cleaned, lang);
+  // 3. Payment Intent Check
+  if (isPayment(cleaned)) {
+    const payment = parsePaymentIntent(cleaned, originalText, lang, existingCustomers);
+    if (payment.confidence > 0.3) {
+      return payment;
+    }
   }
 
-  // Try to parse as sale/credit
-  const saleResult = parseSaleOrCredit(cleaned, lang);
-
-  if (saleResult.confidence > 0.3) {
-    return saleResult;
+  // 4. Sale / Credit Intent Check
+  const saleOrCredit = parseSaleOrCreditIntent(cleaned, originalText, lang, existingCustomers);
+  if (saleOrCredit.confidence > 0.3) {
+    return saleOrCredit;
   }
 
-  return createUnknown('Could not understand');
+  // 5. Unrecognized / Noise
+  return createUnknown("I didn't understand. Please say it like: 2 doodh", lang);
 }
 
-/**
- * Parse sale or credit transaction
- */
-function parseSaleOrCredit(text, lang) {
-  const result = {
-    type: 'sale',
-    customer: null,
-    items: [],
-    amount: null,
-    lang,
-    confidence: 0.5,
-    flags: []
-  };
-
-  // Extract customer name
-  const customerMatch = extractCustomerName(text);
-  if (customerMatch) {
-    result.customer = customerMatch.name;
-    if (customerMatch.isNew) {
-      result.flags.push('new_customer');
-    }
-  }
-
-  // Check if this is a credit transaction
-  const isCredit = isCreditIntent(text);
-  if (isCredit && result.customer) {
-    result.type = 'credit';
-    result.confidence = 0.8;
-  } else if (isCredit && !result.customer) {
-    // Credit mentioned but no customer - lower confidence
-    result.confidence = 0.4;
-  }
-
-  // Extract items and quantities
-  const items = extractItems(text);
-  if (items.length > 0) {
-    result.items = items;
-
-    // Calculate total amount from items
-    let totalAmount = 0;
-    for (const item of items) {
-      const product = DEFAULT_PRODUCTS[item.product];
-      if (product) {
-        totalAmount += item.qty * product.sellPrice;
-      }
-    }
-    result.amount = totalAmount;
-    result.confidence = Math.max(result.confidence, 0.7);
-  }
-
-  // Extract explicit amount if mentioned
-  const numbers = extractNumbers(text);
-  if (numbers.length > 0) {
-    // Look for amount patterns like "450 ka" or "worth 450"
-    const amountPattern = /(\d+)\s*(?:ka|rs|rupees|worth|\u20b9)/i;
-    const match = text.match(amountPattern);
-
-    if (match) {
-      const explicitAmount = parseFloat(match[1]);
-      result.amount = explicitAmount;
-
-      // If we have items AND explicit amount, use the amount
-      if (items.length > 0) {
-        result.confidence = 0.9;
-      }
-    } else if (items.length === 0 && numbers.length === 1) {
-      // Only one number and no items - might be amount
-      result.amount = numbers[0];
-      result.confidence = 0.6;
-    }
-  }
-
-  // Validate: must have either items or amount
-  if (result.items.length === 0 && !result.amount) {
-    result.confidence = 0.2;
-  }
-
-  return result;
+function isUndo(text) {
+  const words = text.split(/\s+/);
+  return UNDO_KEYWORDS.some(kw => words.includes(kw) || text === kw);
 }
 
-/**
- * Parse payment transaction
- */
-function parsePayment(text, lang) {
-  const result = {
-    type: 'payment',
-    customer: null,
-    items: [],
-    amount: 0,
-    lang,
-    confidence: 0.7,
-    flags: []
-  };
+function isQuestion(text) {
+  return QUESTION_KEYWORDS.some(kw => text.includes(kw)) ||
+         text.includes('?') ||
+         text.startsWith('what') ||
+         text.startsWith('where') ||
+         text.startsWith('how');
+}
 
-  // Extract customer
-  const customerMatch = extractCustomerName(text);
-  if (customerMatch) {
-    result.customer = customerMatch.name;
-  }
+function isPayment(text) {
+  return PAYMENT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(text));
+}
 
-  // Extract amount
-  const numbers = extractNumbers(text);
-  if (numbers.length > 0) {
-    // Payment usually has one clear amount
-    result.amount = numbers[numbers.length - 1]; // Take last number
-    result.confidence = 0.9;
+function parseQuestionIntent(text, lang) {
+  const flags = [];
+  let questionType = 'summary';
+
+  if (text.includes('profit') || text.includes('munafa') || text.includes('fayda')) {
+    flags.push('profit_question');
+    questionType = 'profit';
+  } else if (text.includes('loss') || text.includes('nuksaan') || text.includes('losing money') || text.includes('slowest')) {
+    flags.push('loss_question');
+    questionType = 'loss';
+  } else if (text.includes('stock') || text.includes('inventory')) {
+    flags.push('stock_question');
+    questionType = 'stock';
   } else {
-    result.confidence = 0.4;
+    flags.push('today_summary');
   }
 
-  return result;
-}
-
-/**
- * Parse question
- */
-function parseQuestion(text, lang) {
-  const result = {
+  return {
     type: 'question',
     customer: null,
     items: [],
     amount: 0,
     lang,
-    confidence: 0.9,
-    flags: []
+    confidence: 0.95,
+    flags,
+    questionType
   };
-
-  // Determine question type
-  if (text.includes('profit') || text.includes('munafa')) {
-    result.flags.push('profit_question');
-  } else if (text.includes('loss') || text.includes('nuksaan') ||
-             text.includes('losing money') || text.includes('slowest')) {
-    result.flags.push('loss_question');
-  } else if (text.includes('today') || text.includes('aaj')) {
-    result.flags.push('today_summary');
-  } else if (text.includes('stock') || text.includes('inventory')) {
-    result.flags.push('stock_question');
-  }
-
-  return result;
 }
 
-/**
- * Extract customer name from text
- * Simple heuristic: look for common name patterns
- */
-function extractCustomerName(text) {
-  // Common Indian names (simplified list)
-  const commonNames = [
-    'ramesh', 'suresh', 'mahesh', 'ganesh', 'rajesh',
-    'amit', 'rahul', 'vikram', 'sanjay', 'vijay', 'anil',
-    'sunil', 'manoj', 'prakash', 'deepak', 'ashok', 'mohan',
-    'sohan', 'rohan', 'mohit', 'rohit', 'kapil', 'arun',
-    'varun', 'tarun', 'karun', 'naveen', 'pawan', 'kiran',
-    'rameshwari', 'geeta', 'seeta', 'meena', 'reena', 'veena',
-    'priya', 'maya', 'kavita', 'anita', 'sunita', 'rita'
-  ];
+function parsePaymentIntent(cleaned, original, lang, existingCustomers) {
+  const customerResult = extractCustomer(cleaned, original, existingCustomers);
+  const numbers = extractNumbers(cleaned);
+  const flags = customerResult ? [...customerResult.flags] : [];
 
-  const words = text.split(/\s+/);
-
-  for (const word of words) {
-    const cleanWord = word.toLowerCase().replace(/[^a-z]/g, '');
-
-    // Exact match
-    if (commonNames.includes(cleanWord)) {
-      return { name: capitalize(cleanWord), isNew: false };
-    }
-
-    // Fuzzy match (starts with)
-    for (const name of commonNames) {
-      if (name.startsWith(cleanWord) && cleanWord.length >= 3) {
-        return { name: capitalize(name), isNew: false };
-      }
-      if (cleanWord.startsWith(name) && name.length >= 3) {
-        return { name: capitalize(name), isNew: false };
-      }
-    }
+  let amount = 0;
+  if (numbers.length > 0) {
+    amount = numbers[numbers.length - 1]; // Payment typically specifies one amount
   }
 
-  // If we see "ke khate mein" or similar without a known name,
-  // try to extract what looks like a name
-  const khataPattern = /([a-z]+)\s+(?:ke|ki|ka)\s+(?:khate|khata|udhaar)/i;
-  const match = text.match(khataPattern);
+  return {
+    type: 'payment',
+    customer: customerResult ? customerResult.name : null,
+    items: [],
+    amount,
+    lang,
+    confidence: amount > 0 ? 0.9 : 0.4,
+    flags
+  };
+}
+
+function parseSaleOrCreditIntent(cleaned, original, lang, existingCustomers) {
+  const isCredit = CREDIT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(cleaned));
+  const customerResult = extractCustomer(cleaned, original, existingCustomers);
+  const flags = customerResult ? [...customerResult.flags] : [];
+
+  // Extract catalog items
+  const items = extractItemsFromText(cleaned);
+  let totalAmount = 0;
+
+  for (const item of items) {
+    totalAmount += item.qty * item.price;
+  }
+
+  // Extract explicit amount if mentioned (e.g., "worth 450", "450 ka", "₹450")
+  const numbers = extractNumbers(cleaned);
+  let explicitAmount = null;
+
+  // Patterns like "450 ka", "worth 450", "450 rupees"
+  const amountPattern = /(\d+(?:\.\d+)?)\s*(?:ka|rs|rupees|worth|rupaye)/i;
+  const match = cleaned.match(amountPattern);
   if (match) {
-    const potentialName = match[1];
-    if (potentialName.length >= 3 && potentialName.length <= 15) {
-      return { name: capitalize(potentialName), isNew: true };
+    explicitAmount = parseFloat(match[1]);
+  } else if (numbers.length > 0 && items.length === 0) {
+    explicitAmount = numbers[0];
+  } else if (numbers.length > 0 && items.length === 1 && items[0].product === 'groceries') {
+    explicitAmount = numbers[0];
+  }
+
+  // If groceries without item price
+  if (items.some(it => it.product === 'groceries')) {
+    const grocItem = items.find(it => it.product === 'groceries');
+    if (explicitAmount) {
+      grocItem.price = explicitAmount;
+      totalAmount = explicitAmount;
     }
   }
 
-  return null;
+  const finalAmount = explicitAmount !== null ? explicitAmount : totalAmount;
+
+  // If groceries wasn't extracted as an item but credit/sale with amount occurred
+  if (items.length === 0 && finalAmount > 0 && (isCredit || customerResult)) {
+    items.push({
+      product: 'groceries',
+      qty: 1,
+      unit: 'piece',
+      price: finalAmount
+    });
+  }
+
+  // Confidence calculation
+  let confidence = 0;
+  if (items.length > 0 && finalAmount > 0) {
+    confidence = 0.9;
+  } else if (items.length > 0 || finalAmount > 0) {
+    confidence = 0.6;
+  }
+
+  // Intent type
+  let type = 'sale';
+  if (isCredit) {
+    type = 'credit';
+    if (!customerResult) {
+      flags.push('missing_customer');
+      confidence = Math.min(confidence, 0.5);
+    }
+  }
+
+  return {
+    type,
+    customer: customerResult ? customerResult.name : null,
+    items,
+    amount: finalAmount,
+    lang,
+    confidence,
+    flags
+  };
 }
 
 /**
- * Extract items from text
- * Pattern: "2 doodh", "1 kilo cheeni", "2L milk"
+ * Extracts items and quantities from text
  */
-function extractItems(text) {
+function extractItemsFromText(text) {
   const items = [];
   const words = text.split(/\s+/);
-
   let i = 0;
+
   while (i < words.length) {
     const word = words[i];
 
-    // Check if this word is a number
+    // Check if current word is a number
     let qty = null;
-    const numValue = parseFloat(word);
-    if (!isNaN(numValue)) {
-      qty = numValue;
-      i++;
-    } else {
-      // Check for number words
-      const wordNum = parseNumberWord(word);
-      if (wordNum !== null) {
-        qty = wordNum;
-        i++;
-      } else {
-        i++;
+    if (/^\d+(?:\.\d+)?$/.test(word)) {
+      qty = parseFloat(word);
+    } else if (NUMBER_WORDS[word] !== undefined) {
+      qty = NUMBER_WORDS[word];
+    }
+
+    if (qty !== null && qty > 0) {
+      let lookAhead = i + 1;
+      let unit = null;
+      let productName = null;
+
+      // Check next word for unit
+      if (lookAhead < words.length) {
+        const potentialUnit = normalizeUnit(words[lookAhead]);
+        if (['litre', 'kg', 'piece', 'packet', 'box'].includes(potentialUnit)) {
+          unit = potentialUnit;
+          lookAhead++;
+        }
+      }
+
+      // Skip connecting prepositions like "of", "ka", "ki", "ke" between unit and product (e.g. "2 litres of milk")
+      if (lookAhead < words.length && ['of', 'ka', 'ki', 'ke'].includes(words[lookAhead])) {
+        lookAhead++;
+      }
+
+      // Check next word for product
+      if (lookAhead < words.length) {
+        const candidate = words[lookAhead];
+        const prod = normalizeProduct(candidate);
+        if (prod) {
+          productName = prod;
+          lookAhead++;
+        }
+      }
+
+      if (productName) {
+        const catalogProduct = DEFAULT_PRODUCTS[productName];
+        items.push({
+          product: productName,
+          qty,
+          unit: unit || catalogProduct?.unit || 'piece',
+          price: catalogProduct?.sellPrice || 0
+        });
+        i = lookAhead;
         continue;
       }
     }
 
-    // Next word(s) should be unit + product or just product
-    if (i < words.length) {
-      let unit = null;
-      let productName = null;
-
-      // Check if next word is a unit
-      const nextWord = words[i].toLowerCase();
-      if (['litre', 'liter', 'l', 'kg', 'kilo', 'kilogram', 'packet', 'pkt', 'box'].includes(nextWord)) {
-        unit = normalizeUnit(nextWord);
-        i++;
-
-        // Now get product name
-        if (i < words.length) {
-          productName = normalizeProduct(words[i]);
-          if (productName) {
-            i++;
-          }
-        }
-      } else {
-        // No unit, check if it's a product directly
-        productName = normalizeProduct(nextWord);
-        if (productName) {
-          i++;
-          // Use default unit for product
-          const product = DEFAULT_PRODUCTS[productName];
-          if (product) {
-            unit = product.unit;
-          }
-        }
-      }
-
-      if (productName && qty > 0) {
+    // Direct product mention without preceding number (e.g., "groceries worth 450", "groceries")
+    const directProd = normalizeProduct(word);
+    if (directProd) {
+      // Check if already captured
+      const exists = items.some(it => it.product === directProd);
+      if (!exists) {
+        const catalogProduct = DEFAULT_PRODUCTS[directProd];
         items.push({
-          product: productName,
-          qty: qty,
-          unit: unit || 'piece',
-          price: DEFAULT_PRODUCTS[productName]?.sellPrice || 0
+          product: directProd,
+          qty: 1,
+          unit: catalogProduct?.unit || 'piece',
+          price: catalogProduct?.sellPrice || 0
         });
       }
     }
+
+    i++;
   }
 
   return items;
 }
 
 /**
- * Parse single number word
+ * Extracts customer name with fuzzy matching and check_later / new_customer flags
  */
-function parseNumberWord(word) {
-  const numberWords = {
-    'one': 1, 'ek': 1,
-    'two': 2, 'do': 2,
-    'three': 3, 'teen': 3,
-    'four': 4, 'chaar': 4, 'char': 4,
-    'five': 5, 'paanch': 5, 'panch': 5,
-    'six': 6, 'chhe': 6, 'che': 6,
-    'seven': 7, 'saat': 7,
-    'eight': 8, 'aath': 8,
-    'nine': 9, 'nau': 9,
-    'ten': 10, 'das': 10,
-    'twenty': 20, 'bees': 20,
-    'fifty': 50, 'pachaas': 50,
-    'hundred': 100, 'sau': 100,
-  };
+function extractCustomer(cleaned, original, existingCustomers = []) {
+  const allKnown = Array.from(new Set([...existingCustomers.map(c => c.toLowerCase()), ...KNOWN_NAMES]));
+  const words = cleaned.split(/\s+/);
 
-  return numberWords[word.toLowerCase()] || null;
+  // Common skip words that shouldn't be names
+  const stopWords = new Set([
+    'sold', 'took', 'worth', 'credit', 'paid', 'payment', 'on', 'of', 'in', 'ka', 'ke', 'ki', 'ne', 'ko', 'se',
+    'udhaar', 'khata', 'diya', 'doodh', 'cheeni', 'chawal', 'biscuit', 'groceries', 'litre', 'kilo', 'kg'
+  ]);
+
+  // Look for exact match first
+  for (const word of words) {
+    if (stopWords.has(word)) continue;
+    if (allKnown.includes(word)) {
+      return {
+        name: capitalize(word),
+        flags: existingCustomers.some(c => c.toLowerCase() === word) ? [] : ['new_customer']
+      };
+    }
+  }
+
+  // Look for 1-character typo (e.g. "Rames" -> "Ramesh")
+  for (const word of words) {
+    if (stopWords.has(word) || word.length < 4) continue;
+    for (const known of allKnown) {
+      if (levenshteinDistance(word, known) === 1) {
+        return {
+          name: capitalize(known),
+          flags: ['check_later']
+        };
+      }
+    }
+  }
+
+  // Look for grammatical patterns: "X ne ...", "X took ...", "X paid ...", "X ke khate mein"
+  const patterns = [
+    /^([a-z]{3,15})\s+(?:ne|took|paid|gave|ko)\b/i,
+    /\b(?:ke|ki|ka)\s+khate\s+mein\s+([a-z]{3,15})/i,
+    /([a-z]{3,15})\s+(?:ke|ki|ka)\s+(?:khata|khate|udhaar)/i
+  ];
+
+  for (const pat of patterns) {
+    const match = cleaned.match(pat);
+    if (match) {
+      const candidate = match[1].toLowerCase();
+      if (!stopWords.has(candidate) && candidate.length >= 3) {
+        // Check near match
+        for (const known of allKnown) {
+          if (levenshteinDistance(candidate, known) === 1) {
+            return { name: capitalize(known), flags: ['check_later'] };
+          }
+        }
+        return { name: capitalize(candidate), flags: ['new_customer'] };
+      }
+    }
+  }
+
+  return null;
 }
 
-/**
- * Create unknown intent
- */
-function createUnknown(reason) {
+function levenshteinDistance(a, b) {
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  const matrix = [];
+  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i - 1) === a.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
+        );
+      }
+    }
+  }
+  return matrix[b.length][a.length];
+}
+
+function createUnknown(message, lang = 'en') {
   return {
     type: 'unknown',
     customer: null,
     items: [],
     amount: 0,
-    lang: 'en',
+    lang,
     confidence: 0,
     flags: ['not_understood'],
-    reason: reason
+    message
   };
 }
 
-/**
- * Capitalize first letter
- */
 function capitalize(str) {
-  if (!str) return str;
+  if (!str) return '';
   return str.charAt(0).toUpperCase() + str.slice(1);
 }

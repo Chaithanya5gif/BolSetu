@@ -52,5 +52,5 @@ test('Ledger calculates profit and finds money loss metrics', () => {
   assert.equal(profit.profit, 20);
 
   const lossAnalysis = ledger.findMoneyLoss();
-  assert.ok(lossAnalysis.details.length > 0);
+  assert.ok(lossAnalysis.lowestMarginProduct !== null);
 });

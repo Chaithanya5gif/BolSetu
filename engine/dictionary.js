@@ -1,91 +1,108 @@
-// engine/dictionary.js - Pure functions for language processing
+// engine/dictionary.js - Pure functions for language processing, transliteration, numbers, and vocabulary
 
-// Product name mappings (all lowercase)
+// Default starting catalog as specified
+export const DEFAULT_PRODUCTS = {
+  milk: { name: 'Milk', sellPrice: 60, costPrice: 50, unit: 'litre', stock: 20 },
+  sugar: { name: 'Sugar', sellPrice: 45, costPrice: 40, unit: 'kg', stock: 10 },
+  rice: { name: 'Rice', sellPrice: 55, costPrice: 48, unit: 'kg', stock: 25 },
+  biscuit: { name: 'Biscuit', sellPrice: 10, costPrice: 8, unit: 'piece', stock: 50 },
+  groceries: { name: 'Groceries', sellPrice: 0, costPrice: 0, unit: 'piece', stock: 0 },
+};
+
+// Product synonyms (lowercase, including Romanized Hindi, Devanagari, and English)
 export const PRODUCT_SYNONYMS = {
   // Milk
   milk: 'milk',
   doodh: 'milk',
-  'दूध': 'milk',
+  dudh: 'milk',
   duddh: 'milk',
-
+  'दूध': 'milk',
+  
   // Sugar
   sugar: 'sugar',
   cheeni: 'sugar',
+  chini: 'sugar',
   shakkar: 'sugar',
-  'चीनी': 'sugar',
   shakar: 'sugar',
-
+  'चीनी': 'sugar',
+  'शक्कर': 'sugar',
+  
   // Rice
   rice: 'rice',
   chawal: 'rice',
-  'चावल': 'rice',
+  chawl: 'rice',
   bhaat: 'rice',
-
+  bhat: 'rice',
+  'चावल': 'rice',
+  
   // Biscuit
   biscuit: 'biscuit',
   biscuits: 'biscuit',
-  'बिस्कुट': 'biscuit',
   cookie: 'biscuit',
   cookies: 'biscuit',
-
-  // Groceries (general)
+  'बिस्कुट': 'biscuit',
+  'बिस्कुट्स': 'biscuit',
+  
+  // General Groceries
   groceries: 'groceries',
   grocery: 'groceries',
-  'सामान': 'groceries',
   saman: 'groceries',
+  saaman: 'groceries',
   kirana: 'groceries',
+  'सामान': 'groceries',
+  'किराना': 'groceries',
 };
 
-// Unit mappings
+// Units mapping
 export const UNIT_SYNONYMS = {
-  litre: ['litre', 'liter', 'l', 'लीटर'],
-  kg: ['kg', 'kilo', 'kilogram', 'किलो'],
-  piece: ['piece', 'pc', 'pcs', 'पीस'],
-  packet: ['packet', 'pkt', 'पैकेट'],
-  box: ['box', 'डब्बा'],
+  litre: ['litre', 'liter', 'litres', 'liters', 'l', 'ltr', 'लीटर'],
+  kg: ['kg', 'kilo', 'kilos', 'kilogram', 'kilograms', 'किलो', 'किलोग्राम'],
+  piece: ['piece', 'pieces', 'pc', 'pcs', 'पीस'],
+  packet: ['packet', 'packets', 'pkt', 'pkts', 'पैकेट'],
+  box: ['box', 'boxes', 'डब्बा', 'डिब्बा'],
 };
 
 // Credit keywords
 export const CREDIT_KEYWORDS = [
-  'udhaar', 'उधार', 'khata', 'खाता', 'baad mein', 'बाद में',
-  'credit', 'later', 'udhar', 'uddhar'
+  'udhaar', 'udhar', 'uddhar', 'khata', 'khate', 'baad mein', 'baad me',
+  'baad mein dega', 'baad me dega', 'credit', 'on credit', 'borrow', 'lent',
+  'उधार', 'खाता', 'खाते', 'बाद में'
 ];
 
 // Payment keywords
 export const PAYMENT_KEYWORDS = [
-  'diya', 'दिया', 'paid', 'payment', 'jama', 'जमा',
-  'paise diye', 'amount diya', 'gave'
+  'paid', 'payment', 'diya', 'diye', 'de diya', 'jama', 'jama kiye', 'jama kiya',
+  'paise diye', 'chuka diya', 'received', 'gave', 'settled',
+  'दिया', 'दिए', 'जमा', 'चुका'
 ];
 
-// Undo/reversal keywords
+// Undo keywords
 export const UNDO_KEYWORDS = [
-  'galat', 'गलत', 'undo', 'wrong', 'mistake', 'cancel', 'wapas'
+  'galat', 'undo', 'wrong', 'mistake', 'cancel', 'wapas', 'galti',
+  'गलत', 'वापस', 'रद्द'
 ];
 
 // Question keywords
 export const QUESTION_KEYWORDS = [
-  'profit', 'मुनाफा', 'munafa', 'loss', 'नुकसान', 'nuksaan',
-  'aaj ka', 'today', 'kal ka', 'yesterday', 'week', 'mahina',
-  'month', 'kitna', 'how much', 'what is', 'kahan', 'where',
-  'losing money', 'paisa kahan ja raha', 'slowest seller'
+  'profit', 'munafa', 'fayda', 'loss', 'nuksaan', 'nuksan', 'losing money',
+  'aaj ka', 'today', 'kal ka', 'yesterday', 'kitna', 'how much', 'what is',
+  'where', 'kahan', 'slowest', 'slowest seller', 'stock', 'inventory',
+  'मुनाफा', 'नुकसान', 'फायदा', 'स्टॉक'
 ];
 
-// Number word to digit mapping (Hindi/Hinglish)
+// Hindi & English number words map
 export const NUMBER_WORDS = {
-  // Basic numbers
   zero: 0, shoonya: 0, 'शून्य': 0,
   one: 1, ek: 1, 'एक': 1,
   two: 2, do: 2, 'दो': 2,
   three: 3, teen: 3, 'तीन': 3,
-  four: 4, chaar: 4, 'चार': 4, char: 4,
-  five: 5, paanch: 5, 'पाँच': 5, panch: 5,
-  six: 6, chhe: 6, 'छह': 6, che: 6,
+  four: 4, chaar: 4, char: 4, 'चार': 4,
+  five: 5, paanch: 5, panch: 5, 'पाँच': 5, 'पांच': 5,
+  six: 6, chhe: 6, che: 6, 'छह': 6,
   seven: 7, saat: 7, 'सात': 7,
   eight: 8, aath: 8, 'आठ': 8,
   nine: 9, nau: 9, 'नौ': 9,
   ten: 10, das: 10, 'दस': 10,
-
-  // Teens
   eleven: 11, gyarah: 11, 'ग्यारह': 11,
   twelve: 12, baarah: 12, 'बारह': 12,
   thirteen: 13, terah: 13, 'तेरह': 13,
@@ -95,8 +112,6 @@ export const NUMBER_WORDS = {
   seventeen: 17, satrah: 17, 'सत्रह': 17,
   eighteen: 18, atharah: 18, 'अठारह': 18,
   nineteen: 19, unnees: 19, 'उन्नीस': 19,
-
-  // Tens
   twenty: 20, bees: 20, 'बीस': 20,
   thirty: 30, tees: 30, 'तीस': 30,
   forty: 40, chaalis: 40, 'चालीस': 40,
@@ -105,40 +120,36 @@ export const NUMBER_WORDS = {
   seventy: 70, sattar: 70, 'सत्तर': 70,
   eighty: 80, assi: 80, 'अस्सी': 80,
   ninety: 90, nabbe: 90, 'नब्बे': 90,
-
-  // Hundreds
   hundred: 100, sau: 100, 'सौ': 100,
-
-  // Thousands
-  thousand: 1000, hazaar: 1000, 'हज़ार': 1000, hazar: 1000,
-
-  // Lakhs
+  thousand: 1000, hazaar: 1000, hazar: 1000, 'हज़ार': 1000, 'हजार': 1000,
   lakh: 100000, 'लाख': 100000,
-
-  // Crores
-  crore: 10000000, 'करोड़': 10000000, karod: 10000000,
-
-  // Fractions
+  crore: 10000000, karod: 10000000, 'करोड़': 10000000,
   half: 0.5, aadha: 0.5, 'आधा': 0.5,
   quarter: 0.25, pau: 0.25, 'पाव': 0.25,
   dhai: 2.5, 'ढाई': 2.5,
   saade: 1.5, 'साढ़े': 1.5,
 };
 
-// Devanagari word/phrase to Roman transliteration map
+// Word-level transliteration dictionary for key business vocabulary
 export const DEVANAGARI_WORD_MAP = {
   'दूध': 'doodh',
   'चीनी': 'cheeni',
+  'शक्कर': 'shakkar',
   'चावल': 'chawal',
   'बिस्कुट': 'biscuit',
-  'सामान': 'saman',
+  'सामान': 'groceries',
+  'किराना': 'groceries',
   'उधार': 'udhaar',
   'खाता': 'khata',
+  'खाते': 'khata',
   'गलत': 'galat',
+  'वापस': 'wapas',
   'दिया': 'diya',
+  'दिए': 'diya',
   'जमा': 'jama',
   'मुनाफा': 'munafa',
   'नुकसान': 'nuksaan',
+  'फायदा': 'munafa',
   'आधा': 'aadha',
   'ढाई': 'dhai',
   'साढ़े': 'saade',
@@ -148,7 +159,7 @@ export const DEVANAGARI_WORD_MAP = {
   'पैकेट': 'packet',
 };
 
-// Devanagari character to Roman transliteration map
+// Character-by-character transliteration fallback
 export const DEVANAGARI_TO_ROMAN = {
   'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
   'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au',
@@ -167,159 +178,124 @@ export const DEVANAGARI_TO_ROMAN = {
   '५': '5', '६': '6', '७': '7', '८': '8', '९': '9',
 };
 
-// Default product catalog with prices and costs
-export const DEFAULT_PRODUCTS = {
-  milk: { name: 'Milk', sellPrice: 60, costPrice: 50, unit: 'litre', stock: 20 },
-  sugar: { name: 'Sugar', sellPrice: 45, costPrice: 40, unit: 'kg', stock: 10 },
-  rice: { name: 'Rice', sellPrice: 55, costPrice: 48, unit: 'kg', stock: 25 },
-  biscuit: { name: 'Biscuit', sellPrice: 10, costPrice: 8, unit: 'piece', stock: 50 },
-  groceries: { name: 'Groceries', sellPrice: 0, costPrice: 0, unit: 'piece', stock: 0 },
-};
-
 /**
- * Normalize text: remove punctuation, lowercase, handle currency symbols
- */
-export function normalizeText(text) {
-  if (!text) return '';
-
-  // Remove currency symbol but keep the number
-  let normalized = text.replace(/₹/g, '').replace(/Rs/gi, '');
-
-  // Remove common punctuation except spaces
-  normalized = normalized.replace(/[.,!?;:'"()\[\]{}]/g, ' ');
-
-  // Convert multiple spaces to single space
-  normalized = normalized.replace(/\s+/g, ' ').trim();
-
-  // Lowercase
-  normalized = normalized.toLowerCase();
-
-  return normalized;
-}
-
-/**
- * Transliterate Devanagari to Roman (word-level first, then character-level fallback)
+ * Transliterates Devanagari text to Roman English
  */
 export function transliterateDevanagari(text) {
   if (!text) return '';
-
   let result = text;
+  
+  // Replace recognized words first
   for (const [dev, roman] of Object.entries(DEVANAGARI_WORD_MAP)) {
-    result = result.replace(new RegExp(dev, 'g'), roman);
+    result = result.replace(new RegExp(dev, 'g'), ' ' + roman + ' ');
   }
 
+  // Replace remaining individual characters
   let output = '';
   for (const char of result) {
-    output += DEVANAGARI_TO_ROMAN[char] || char;
+    output += DEVANAGARI_TO_ROMAN[char] !== undefined ? DEVANAGARI_TO_ROMAN[char] : char;
   }
 
-  return output;
+  return output.replace(/\s+/g, ' ').trim();
 }
 
 /**
- * Clean input text completely
+ * Clean and normalize text: removes punctuation, handles currency symbols, lowercase
  */
 export function cleanInput(text) {
   if (!text) return '';
-
-  // First transliterate if contains Devanagari
-  if (/[\u0900-\u097F]/.test(text)) {
-    text = transliterateDevanagari(text);
-  }
-
-  // Then normalize
-  return normalizeText(text);
+  
+  // Transliterate Devanagari if present
+  let cleaned = /[\u0900-\u097F]/.test(text) ? transliterateDevanagari(text) : text;
+  
+  // Strip currency symbols ₹, Rs, Rs. but preserve digits
+  cleaned = cleaned.replace(/₹/g, ' ').replace(/rs\.?/gi, ' ');
+  
+  // Remove commas in numbers like 1,50,000 -> 150000
+  cleaned = cleaned.replace(/(\d),(\d)/g, '$1$2');
+  
+  // Remove special punctuation except spaces
+  cleaned = cleaned.replace(/[.,!?;:'"()\[\]{}_+\-*/\\#@%^&=<>~`]/g, ' ');
+  
+  // Normalize whitespace & lowercase
+  return cleaned.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 /**
- * Parse number words to digits
- * Handles: "dhai sau" = 250, "saade chaar sau" = 450, etc.
+ * Parses number words into a numerical value: "dhai sau" -> 250, "saade chaar sau" -> 450
  */
 export function parseNumberWords(text) {
   if (!text) return null;
-
-  // First try to find explicit numbers (digits)
-  const digitMatch = text.match(/(\d+[,.]?\d*)/);
+  
+  // Explicit digit check
+  const digitMatch = text.match(/(\d+(?:\.\d+)?)/);
   if (digitMatch) {
-    return parseFloat(digitMatch[1].replace(/,/g, ''));
+    return parseFloat(digitMatch[1]);
   }
 
-  // Try to parse number words
   const words = text.toLowerCase().trim().split(/\s+/);
   let total = 0;
   let current = 0;
-  let hasNumberWord = false;
+  let hasNumber = false;
 
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
 
-    // Check for special patterns like "dhai", "saade"
-    if (word === 'dhai' || word === 'ढाई') {
+    if (word === 'dhai') {
       current = 2.5;
-      hasNumberWord = true;
+      hasNumber = true;
       continue;
     }
 
-    if (word === 'saade' || word === 'साढ़े') {
-      // Next word should be a number
+    if (word === 'saade') {
       if (i + 1 < words.length) {
-        const nextNum = NUMBER_WORDS[words[i + 1]];
-        if (nextNum && nextNum < 100) {
-          current = nextNum + 0.5;
-          i++; // Skip next word
-          hasNumberWord = true;
+        const nextVal = NUMBER_WORDS[words[i + 1]];
+        if (nextVal !== undefined && nextVal < 100) {
+          current = nextVal + 0.5;
+          i++;
+          hasNumber = true;
           continue;
         }
       }
     }
 
-    const numValue = NUMBER_WORDS[word];
-    if (numValue !== undefined) {
-      hasNumberWord = true;
-
-      if (numValue >= 1000) {
-        // Multiplier (hazaar, lakh, crore)
-        if (current === 0) current = 1;
-        total += current * numValue;
+    const val = NUMBER_WORDS[word];
+    if (val !== undefined) {
+      hasNumber = true;
+      if (val === 100) {
+        current = (current === 0 ? 1 : current) * 100;
+      } else if (val >= 1000) {
+        current = (current === 0 ? 1 : current) * val;
+        total += current;
         current = 0;
-      } else if (numValue === 100) {
-        // Hundred
-        if (current === 0) current = 1;
-        current *= 100;
       } else {
-        // Regular number
-        if (current > 0 && numValue < 10) {
-          // Adding units to tens (e.g., "bees paanch" = 25)
-          current += numValue;
-        } else if (current === 0 || numValue >= 10) {
-          current = numValue;
+        if (current > 0 && val < 10) {
+          current += val;
         } else {
-          current += numValue;
+          current = val;
         }
       }
     }
   }
 
   total += current;
-
-  return hasNumberWord ? total : null;
+  return hasNumber ? total : null;
 }
 
 /**
- * Extract all numbers from text (both digits and words)
+ * Extracts all numbers (digits or number phrases) from text
  */
 export function extractNumbers(text) {
   if (!text) return [];
   const numbers = [];
+  const cleaned = cleanInput(text);
 
-  // Find digit numbers
-  const digitMatches = text.matchAll(/(\d+[,.]?\d*)/g);
+  const digitMatches = cleaned.matchAll(/(\d+(?:\.\d+)?)/g);
   for (const match of digitMatches) {
-    numbers.push(parseFloat(match[1].replace(/,/g, '')));
+    numbers.push(parseFloat(match[1]));
   }
 
-  // Find number words
-  const wordNum = parseNumberWords(text);
+  const wordNum = parseNumberWords(cleaned);
   if (wordNum !== null && !numbers.includes(wordNum)) {
     numbers.push(wordNum);
   }
@@ -328,77 +304,63 @@ export function extractNumbers(text) {
 }
 
 /**
- * Detect language from text
+ * Detect language of original utterance
  */
 export function detectLanguage(text) {
   if (!text) return 'en';
-
-  const hasDevanagari = /[\u0900-\u097F]/.test(text);
-  const hindiWords = ['ka', 'ke', 'ki', 'ne', 'mein', 'liya', 'diya', 'doodh', 'cheeni'];
-  const lowerText = text.toLowerCase();
-
-  const hindiWordCount = hindiWords.filter(w => lowerText.includes(w)).length;
-
-  if (hasDevanagari) return 'hi';
-  if (hindiWordCount >= 2) return 'hinglish';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  
+  const lower = text.toLowerCase();
+  const hindiMarkers = [
+    'ne', 'ka', 'ki', 'ke', 'ko', 'mein', 'me', 'se', 'liye', 'liya',
+    'diya', 'diye', 'udhaar', 'khata', 'chawal', 'doodh', 'cheeni', 'aaj', 'kitna'
+  ];
+  const count = hindiMarkers.filter(m => new RegExp(`\\b${m}\\b`).test(lower)).length;
+  
+  if (count >= 1) return 'hinglish';
   return 'en';
 }
 
 /**
- * Map unit synonyms to standard units
+ * Maps unit synonyms to canonical unit name
  */
 export function normalizeUnit(unit) {
   if (!unit) return 'piece';
-
-  unit = unit.toLowerCase();
-
-  for (const [standard, synonyms] of Object.entries(UNIT_SYNONYMS)) {
-    if (synonyms.includes(unit)) {
-      return standard;
-    }
+  const u = unit.toLowerCase();
+  for (const [canonical, syns] of Object.entries(UNIT_SYNONYMS)) {
+    if (syns.includes(u)) return canonical;
   }
-
-  return unit;
+  return u;
 }
 
-/**
- * Map product name to canonical name
- */
 export function normalizeProduct(name) {
   if (!name) return null;
-
-  name = name.toLowerCase().trim();
-  return PRODUCT_SYNONYMS[name] || null;
+  const n = name.toLowerCase().trim();
+  return PRODUCT_SYNONYMS[n] || null;
 }
 
-/**
- * Check if text contains credit intent
- */
+export function normalizeText(text) {
+  return cleanInput(text);
+}
+
 export function isCreditIntent(text) {
   const cleaned = cleanInput(text);
-  return CREDIT_KEYWORDS.some(keyword => cleaned.includes(keyword));
+  return CREDIT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(cleaned));
 }
 
-/**
- * Check if text contains payment intent
- */
 export function isPaymentIntent(text) {
   const cleaned = cleanInput(text);
-  return PAYMENT_KEYWORDS.some(keyword => cleaned.includes(keyword));
+  return PAYMENT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(cleaned));
 }
 
-/**
- * Check if text is an undo request
- */
 export function isUndoRequest(text) {
   const cleaned = cleanInput(text);
-  return UNDO_KEYWORDS.some(keyword => cleaned.includes(keyword));
+  const words = cleaned.split(/\s+/);
+  return UNDO_KEYWORDS.some(kw => words.includes(kw) || cleaned === kw);
 }
 
-/**
- * Check if text is a question
- */
 export function isQuestion(text) {
   const cleaned = cleanInput(text);
-  return QUESTION_KEYWORDS.some(keyword => cleaned.includes(keyword));
+  return QUESTION_KEYWORDS.some(kw => cleaned.includes(kw)) || cleaned.includes('?');
 }
+

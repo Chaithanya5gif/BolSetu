@@ -1,0 +1,3058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>BolSetu - Voice Vyapar Ledger</title>
+  
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#059669">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="./ui/icon-192.png">
+
+  <style>
+    :root {
+      --primary: #059669; /* Emerald 600 */
+      --primary-dark: #065f46;
+      --primary-light: #10b981;
+      --mint-bg: #ecfdf5;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #0284c7;
+      --nav-h: 70px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 40%, #f8fafc 100%);
+      color: var(--text-main);
+      line-height: 1.4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: var(--nav-h);
+    }
+
+    .container {
+      max-width: 580px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 14px;
+      flex: 1;
+    }
+
+    /* Top App Header (Light Green Gradient Bar) */
+    .top-header {
+      background: linear-gradient(135deg, #065f46 0%, #059669 60%, #10b981 100%);
+      color: white;
+      padding: 14px 16px;
+      border-radius: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 16px rgba(5, 150, 105, 0.25);
+    }
+    .header-info h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .header-sub {
+      font-size: 0.8rem;
+      opacity: 0.9;
+      margin-top: 2px;
+    }
+    .header-profile-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: white;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Offline Banner */
+    #offlineBanner {
+      display: none;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      text-align: center;
+      padding: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    /* Onboarding / Language & Login Modal */
+    #onboardingModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: white;
+      border-radius: 20px;
+      padding: 22px;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal-title { font-size: 1.25rem; font-weight: 800; color: #065f46; margin-bottom: 4px; }
+    .modal-sub { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 16px; }
+    
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 4px; }
+    .form-input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+    }
+    .form-input:focus { border-color: var(--primary); }
+
+    .lang-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .lang-card {
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      padding: 8px 4px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .lang-card.selected {
+      background: #ecfdf5;
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .modal-submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: white;
+      border: none;
+      padding: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
+    }
+
+    /* Floating Confirmation & Undo Card */
+    #feedbackCard {
+      display: none;
+      background: #065f46;
+      color: white;
+      padding: 12px 16px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 6px 20px rgba(6, 95, 70, 0.3);
+      animation: slideDown 0.25s ease-out;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #feedbackCardTitle { font-weight: 700; font-size: 0.95rem; }
+    #feedbackCardUndo {
+      background: rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      color: white;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    /* Voice Centerpiece Card */
+    .voice-hub {
+      background: white;
+      border: 1px solid #d1fae5;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 24px rgba(5, 150, 105, 0.08);
+    }
+    .voice-hub-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .auto-mode-badge {
+      background: #ecfdf5;
+      color: var(--primary);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #a7f3d0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulseGreen 1s infinite alternate;
+    }
+    @keyframes pulseGreen {
+      from { transform: scale(0.8); opacity: 0.6; }
+      to { transform: scale(1.3); opacity: 1; }
+    }
+
+    .voice-interactive-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #voiceInputBox {
+      flex: 1;
+      height: 52px;
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      color: var(--text-main);
+      font-size: 1rem;
+      padding: 12px 14px;
+      outline: none;
+      resize: none;
+      line-height: 1.3;
+    }
+    #voiceInputBox:focus {
+      border-color: var(--primary);
+      background: white;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+    }
+
+    .send-action {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      border: none;
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .send-action:active { transform: scale(0.93); }
+
+    .big-mic-action {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      border: none;
+      width: 54px;
+      height: 52px;
+      border-radius: 14px;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+      transition: all 0.2s;
+    }
+    .big-mic-action:active { transform: scale(0.95); }
+    .big-mic-action.listening {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      animation: micWave 0.8s infinite alternate;
+    }
+    @keyframes micWave {
+      from { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.5); }
+      to { box-shadow: 0 0 0 12px rgba(234, 88, 12, 0); }
+    }
+
+    .voice-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .voice-chip {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: #334155;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .voice-chip:hover, .voice-chip:active {
+      background: #ecfdf5;
+      color: var(--primary-dark);
+      border-color: var(--primary-light);
+    }
+
+    /* Screen Views */
+    .screen-view { display: none; }
+    .screen-view.active { display: block; }
+
+    /* Home Stat Cards (3 Columns) */
+    .stat-row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .stat-lbl { font-size: 0.72rem; color: var(--text-sub); font-weight: 600; }
+    .stat-val { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+
+    /* Section Titles */
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Card Items */
+    .card-list { display: flex; flex-direction: column; gap: 8px; }
+    .card-item {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    }
+    .card-title { font-weight: 700; font-size: 0.95rem; color: var(--text-main); }
+    .card-sub { font-size: 0.8rem; color: var(--text-sub); }
+
+    /* Transaction Pills */
+    .tx-item { border-left: 4px solid var(--primary); }
+    .tx-item.tag-credit { border-left-color: var(--amber); }
+    .tx-item.tag-payment { border-left-color: var(--blue); }
+    .tx-item.tag-reversal { border-left-color: var(--red); }
+
+    .type-pill {
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      letter-spacing: 0.3px;
+    }
+    .type-pill.tag-sale { background: #d1fae5; color: #065f46; }
+    .type-pill.tag-credit { background: #fef3c7; color: #92400e; }
+    .type-pill.tag-payment { background: #e0f2fe; color: #075985; }
+    .type-pill.tag-reversal { background: #fee2e2; color: #991b1b; }
+
+    /* Customer Cards */
+    .customer-card {
+      display: flex;
+      align-items: center;
+    }
+    .avatar-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      font-weight: 800;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .whatsapp-btn {
+      background: #25d366;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    /* Stock Cards */
+    .stock-card { display: block; }
+    .stock-qty-badge {
+      background: #ecfdf5;
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .stock-qty-badge.low-stock { background: #fee2e2; color: #991b1b; }
+    .progress-bar-bg {
+      background: #f1f5f9;
+      height: 6px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-bar-fill { height: 100%; border-radius: 999px; }
+    .fill-green { background: #10b981; }
+    .fill-red { background: #ef4444; }
+
+    /* Canvas Chart */
+    .chart-box {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    }
+    #sevenDayCanvas {
+      width: 100%;
+      height: 240px;
+      display: block;
+    }
+
+    /* Flagged Cards */
+    .flagged-card { border-left: 4px solid var(--amber); display: block; }
+    .flag-reasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .flag-tag {
+      font-size: 0.7rem;
+      background: #fef3c7;
+      color: #92400e;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .empty-state-card {
+      background: white;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 14px;
+      text-align: center;
+      padding: 24px 12px;
+    }
+
+    /* Light Bottom Navigation Bar */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: var(--nav-h);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
+      z-index: 100;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.04);
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      position: relative;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 10px;
+      transition: all 0.15s;
+    }
+    .nav-btn .icon { font-size: 1.25rem; }
+    .nav-btn.active {
+      color: #065f46;
+      background: #ecfdf5;
+    }
+    .badge {
+      position: absolute;
+      top: 0px;
+      right: 6px;
+      background: #ef4444;
+      color: white;
+      font-size: 0.65rem;
+      font-weight: 800;
+      border-radius: 999px;
+      padding: 1px 5px;
+    }
+
+    .text-green { color: #059669; }
+    .text-amber { color: #d97706; }
+    .text-red { color: #dc2626; }
+    .text-blue { color: #0284c7; }
+  </style>
+</head>
+<body>
+  <!-- Offline Banner -->
+  <div id="offlineBanner">⚡ Offline Mode Active • Local voice engine working</div>
+
+  <div class="container">
+    <!-- Top Green Header -->
+    <header class="top-header">
+      <div class="header-info">
+        <h1 id="shopTitleText">🎙️ BolSetu Vyapar</h1>
+        <div class="header-sub" id="shopOwnerSubtitle">Namaste! 🙏</div>
+      </div>
+      <button class="header-profile-btn" id="settingsBtn">
+        ⚙️ Settings
+      </button>
+    </header>
+
+    <!-- Floating Feedback / Undo Card -->
+    <div id="feedbackCard">
+      <div id="feedbackCardTitle">✓ Milk 2L + Sugar 1kg = ₹165</div>
+      <button id="feedbackCardUndo">Undo</button>
+    </div>
+
+    <!-- Voice Centerpiece Hub -->
+    <div class="voice-hub">
+      <div class="voice-hub-top">
+        <span class="auto-mode-badge">
+          <span class="pulse-dot"></span>
+          Auto Voice & Read Aloud Active
+        </span>
+        <div style="font-size:0.75rem; color:#64748b; font-weight:600;" id="activeLangTag">
+          Lang: Hinglish
+        </div>
+      </div>
+
+      <div class="voice-interactive-row">
+        <textarea id="voiceInputBox" rows="1" placeholder="Bolie ya likhiye: '2 doodh 1 kilo cheeni'..."></textarea>
+        <button id="sendBtn" class="send-action" title="Send">➤</button>
+        <button id="micBtn" class="big-mic-action" title="Tap to Speak">🎤</button>
+      </div>
+    </div>
+
+    <!-- Screen 1: Home (Default) -->
+    <div id="screen-home" class="screen-view active">
+      <div class="stat-row-3">
+        <div class="stat-box">
+          <div class="stat-lbl">Today Sales</div>
+          <div class="stat-val text-green" id="homeMetricSales">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Udhaar (Khata)</div>
+          <div class="stat-val text-amber" id="homeMetricCredit">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Net Profit</div>
+          <div class="stat-val text-blue" id="homeMetricProfit">₹0</div>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>Recent Activity</span>
+        <span style="font-size: 0.75rem; color: var(--text-sub);">Last 5 Entries</span>
+      </div>
+      <div id="homeRecentList" class="card-list"></div>
+    </div>
+
+    <!-- Screen 2: Today -->
+    <div id="screen-today" class="screen-view">
+      <div class="section-title">Today's Daily Ledger</div>
+      <div class="stat-row-3" style="grid-template-columns: 1fr 1fr;">
+        <div class="stat-box">
+          <div class="stat-lbl">Today's Revenue</div>
+          <div class="stat-val text-green" id="todayTotalSales">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Today's Net Profit</div>
+          <div class="stat-val text-blue" id="todayTotalProfit">₹0</div>
+        </div>
+      </div>
+      <div class="section-title">
+        <span>All Today's Entries</span>
+        <span id="todayTxCount" class="card-sub">0 entries</span>
+      </div>
+      <div id="todayTxList" class="card-list"></div>
+    </div>
+
+    <!-- Screen 3: Udhaar (Khata) -->
+    <div id="screen-udhaar" class="screen-view">
+      <div class="section-title">
+        <span>Customer Khata Balances</span>
+        <span id="totalUdhaarAmount" class="text-amber" style="font-weight:800; font-size:1.05rem;">₹0</span>
+      </div>
+      <div id="udhaarList" class="card-list"></div>
+    </div>
+
+    <!-- Screen 4: Stock -->
+    <div id="screen-stock" class="screen-view">
+      <div class="section-title">Inventory & Stock Tracking</div>
+      <div id="stockTableBody" class="card-list"></div>
+    </div>
+
+    <!-- Screen 5: Reports (Canvas Chart) -->
+    <div id="screen-reports" class="screen-view">
+      <div class="section-title">7-Day Sales & Profit Performance</div>
+      <div class="chart-box">
+        <canvas id="sevenDayCanvas"></canvas>
+      </div>
+      <div class="card-item" style="margin-top: 10px;">
+        <div>
+          <div class="card-title">Lowest Margin / Money Loss Product</div>
+          <div class="card-sub">Product with lowest gross profit margin</div>
+        </div>
+        <div id="reportLowestMargin" class="text-amber" style="font-weight:800; font-size:1.1rem;">-</div>
+      </div>
+    </div>
+
+    <!-- Screen 6: Check Later -->
+    <div id="screen-checklater" class="screen-view">
+      <div class="section-title">
+        <span>Flagged Entries for Review</span>
+        <span class="card-sub">Negative stock, overpayments</span>
+      </div>
+      <div id="checkLaterList" class="card-list"></div>
+    </div>
+  </div>
+
+  <!-- Onboarding & Settings Modal -->
+  <div id="onboardingModal">
+    <div class="modal-box">
+      <div class="modal-title">🏪 BolSetu Setup</div>
+      <div class="modal-sub">Set up your shop details and preferred language</div>
+
+      <div class="form-group">
+        <label>Primary Language (भाषा चुनें)</label>
+        <div class="lang-grid">
+          <div class="lang-card" data-lang="hi">हिंदी</div>
+          <div class="lang-card selected" data-lang="hinglish">Hinglish</div>
+          <div class="lang-card" data-lang="en">English</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Shop / Business Name (दुकान का नाम)</label>
+        <input type="text" id="modalShopName" class="form-input" placeholder="e.g. Sharma Kirana Store" value="Maa Vaishno Kirana" />
+      </div>
+
+      <div class="form-group">
+        <label>Your Name (दुकानदार का नाम)</label>
+        <input type="text" id="modalOwnerName" class="form-input" placeholder="e.g. Ramesh Sharma" value="Rameshwar Ji" />
+      </div>
+
+      <button class="modal-submit-btn" id="onboardingSaveBtn">
+        Start Vyapar (व्यापार शुरू करें) 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation: Exactly Six Screens -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-screen="home">
+      <span class="icon">🏠</span>
+      <span>Home</span>
+    </button>
+    <button class="nav-btn" data-screen="today">
+      <span class="icon">📅</span>
+      <span>Today</span>
+    </button>
+    <button class="nav-btn" data-screen="udhaar">
+      <span class="icon">📖</span>
+      <span>Udhaar</span>
+    </button>
+    <button class="nav-btn" data-screen="stock">
+      <span class="icon">📦</span>
+      <span>Stock</span>
+    </button>
+    <button class="nav-btn" data-screen="reports">
+      <span class="icon">📊</span>
+      <span>Reports</span>
+    </button>
+    <button class="nav-btn" data-screen="checklater">
+      <span class="icon">⚠️</span>
+      <span>Check Later</span>
+      <span id="checkLaterBadge" class="badge" style="display:none;">0</span>
+    </button>
+  </nav>
+
+  <!-- ES Modules Setup -->
+  <script>
+
+(function() {
+  'use strict';
+
+  // --- ENGINE / DICTIONARY ---
+  // engine/dictionary.js - Pure functions for language processing, transliteration, numbers, and vocabulary
+
+// Default starting catalog as specified
+const DEFAULT_PRODUCTS = {
+  milk: { name: 'Milk', sellPrice: 60, costPrice: 50, unit: 'litre', stock: 20 },
+  sugar: { name: 'Sugar', sellPrice: 45, costPrice: 40, unit: 'kg', stock: 10 },
+  rice: { name: 'Rice', sellPrice: 55, costPrice: 48, unit: 'kg', stock: 25 },
+  biscuit: { name: 'Biscuit', sellPrice: 10, costPrice: 8, unit: 'piece', stock: 50 },
+  groceries: { name: 'Groceries', sellPrice: 0, costPrice: 0, unit: 'piece', stock: 0 },
+};
+
+// Product synonyms (lowercase, including Romanized Hindi, Devanagari, and English)
+const PRODUCT_SYNONYMS = {
+  // Milk
+  milk: 'milk',
+  doodh: 'milk',
+  dudh: 'milk',
+  duddh: 'milk',
+  'दूध': 'milk',
+  
+  // Sugar
+  sugar: 'sugar',
+  cheeni: 'sugar',
+  chini: 'sugar',
+  shakkar: 'sugar',
+  shakar: 'sugar',
+  'चीनी': 'sugar',
+  'शक्कर': 'sugar',
+  
+  // Rice
+  rice: 'rice',
+  chawal: 'rice',
+  chawl: 'rice',
+  bhaat: 'rice',
+  bhat: 'rice',
+  'चावल': 'rice',
+  
+  // Biscuit
+  biscuit: 'biscuit',
+  biscuits: 'biscuit',
+  cookie: 'biscuit',
+  cookies: 'biscuit',
+  'बिस्कुट': 'biscuit',
+  'बिस्कुट्स': 'biscuit',
+  
+  // General Groceries
+  groceries: 'groceries',
+  grocery: 'groceries',
+  saman: 'groceries',
+  saaman: 'groceries',
+  kirana: 'groceries',
+  'सामान': 'groceries',
+  'किराना': 'groceries',
+};
+
+// Units mapping
+const UNIT_SYNONYMS = {
+  litre: ['litre', 'liter', 'litres', 'liters', 'l', 'ltr', 'लीटर'],
+  kg: ['kg', 'kilo', 'kilos', 'kilogram', 'kilograms', 'किलो', 'किलोग्राम'],
+  piece: ['piece', 'pieces', 'pc', 'pcs', 'पीस'],
+  packet: ['packet', 'packets', 'pkt', 'pkts', 'पैकेट'],
+  box: ['box', 'boxes', 'डब्बा', 'डिब्बा'],
+};
+
+// Credit keywords
+const CREDIT_KEYWORDS = [
+  'udhaar', 'udhar', 'uddhar', 'khata', 'khate', 'baad mein', 'baad me',
+  'baad mein dega', 'baad me dega', 'credit', 'on credit', 'borrow', 'lent',
+  'उधार', 'खाता', 'खाते', 'बाद में'
+];
+
+// Payment keywords
+const PAYMENT_KEYWORDS = [
+  'paid', 'payment', 'diya', 'diye', 'de diya', 'jama', 'jama kiye', 'jama kiya',
+  'paise diye', 'chuka diya', 'received', 'gave', 'settled',
+  'दिया', 'दिए', 'जमा', 'चुका'
+];
+
+// Undo keywords
+const UNDO_KEYWORDS = [
+  'galat', 'undo', 'wrong', 'mistake', 'cancel', 'wapas', 'galti',
+  'गलत', 'वापस', 'रद्द'
+];
+
+// Question keywords
+const QUESTION_KEYWORDS = [
+  'profit', 'munafa', 'fayda', 'loss', 'nuksaan', 'nuksan', 'losing money',
+  'aaj ka', 'today', 'kal ka', 'yesterday', 'kitna', 'how much', 'what is',
+  'where', 'kahan', 'slowest', 'slowest seller', 'stock', 'inventory',
+  'मुनाफा', 'नुकसान', 'फायदा', 'स्टॉक'
+];
+
+// Hindi & English number words map
+const NUMBER_WORDS = {
+  zero: 0, shoonya: 0, 'शून्य': 0,
+  one: 1, ek: 1, 'एक': 1,
+  two: 2, do: 2, 'दो': 2,
+  three: 3, teen: 3, 'तीन': 3,
+  four: 4, chaar: 4, char: 4, 'चार': 4,
+  five: 5, paanch: 5, panch: 5, 'पाँच': 5, 'पांच': 5,
+  six: 6, chhe: 6, che: 6, 'छह': 6,
+  seven: 7, saat: 7, 'सात': 7,
+  eight: 8, aath: 8, 'आठ': 8,
+  nine: 9, nau: 9, 'नौ': 9,
+  ten: 10, das: 10, 'दस': 10,
+  eleven: 11, gyarah: 11, 'ग्यारह': 11,
+  twelve: 12, baarah: 12, 'बारह': 12,
+  thirteen: 13, terah: 13, 'तेरह': 13,
+  fourteen: 14, chaudah: 14, 'चौदह': 14,
+  fifteen: 15, pandrah: 15, 'पंद्रह': 15,
+  sixteen: 16, solah: 16, 'सोलह': 16,
+  seventeen: 17, satrah: 17, 'सत्रह': 17,
+  eighteen: 18, atharah: 18, 'अठारह': 18,
+  nineteen: 19, unnees: 19, 'उन्नीस': 19,
+  twenty: 20, bees: 20, 'बीस': 20,
+  thirty: 30, tees: 30, 'तीस': 30,
+  forty: 40, chaalis: 40, 'चालीस': 40,
+  fifty: 50, pachaas: 50, 'पचास': 50,
+  sixty: 60, saath: 60, 'साठ': 60,
+  seventy: 70, sattar: 70, 'सत्तर': 70,
+  eighty: 80, assi: 80, 'अस्सी': 80,
+  ninety: 90, nabbe: 90, 'नब्बे': 90,
+  hundred: 100, sau: 100, 'सौ': 100,
+  thousand: 1000, hazaar: 1000, hazar: 1000, 'हज़ार': 1000, 'हजार': 1000,
+  lakh: 100000, 'लाख': 100000,
+  crore: 10000000, karod: 10000000, 'करोड़': 10000000,
+  half: 0.5, aadha: 0.5, 'आधा': 0.5,
+  quarter: 0.25, pau: 0.25, 'पाव': 0.25,
+  dhai: 2.5, 'ढाई': 2.5,
+  saade: 1.5, 'साढ़े': 1.5,
+};
+
+// Word-level transliteration dictionary for key business vocabulary
+const DEVANAGARI_WORD_MAP = {
+  'दूध': 'doodh',
+  'चीनी': 'cheeni',
+  'शक्कर': 'shakkar',
+  'चावल': 'chawal',
+  'बिस्कुट': 'biscuit',
+  'सामान': 'groceries',
+  'किराना': 'groceries',
+  'उधार': 'udhaar',
+  'खाता': 'khata',
+  'खाते': 'khata',
+  'गलत': 'galat',
+  'वापस': 'wapas',
+  'दिया': 'diya',
+  'दिए': 'diya',
+  'जमा': 'jama',
+  'मुनाफा': 'munafa',
+  'नुकसान': 'nuksaan',
+  'फायदा': 'munafa',
+  'आधा': 'aadha',
+  'ढाई': 'dhai',
+  'साढ़े': 'saade',
+  'पाव': 'pau',
+  'किलो': 'kilo',
+  'लीटर': 'litre',
+  'पैकेट': 'packet',
+};
+
+// Character-by-character transliteration fallback
+const DEVANAGARI_TO_ROMAN = {
+  'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
+  'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au',
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh',
+  'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh',
+  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh',
+  'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh',
+  'न': 'n', 'प': 'p', 'फ': 'f', 'ब': 'b', 'भ': 'bh',
+  'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v',
+  'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+  'क्ष': 'ksh', 'त्र': 'tr', 'ज्ञ': 'gy',
+  'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo',
+  'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
+  'ं': 'n', 'ः': 'h', '्': '',
+  '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+  '५': '5', '६': '6', '७': '7', '८': '8', '९': '9',
+};
+
+/**
+ * Transliterates Devanagari text to Roman English
+ */
+function transliterateDevanagari(text) {
+  if (!text) return '';
+  let result = text;
+  
+  // Replace recognized words first
+  for (const [dev, roman] of Object.entries(DEVANAGARI_WORD_MAP)) {
+    result = result.replace(new RegExp(dev, 'g'), ' ' + roman + ' ');
+  }
+
+  // Replace remaining individual characters
+  let output = '';
+  for (const char of result) {
+    output += DEVANAGARI_TO_ROMAN[char] !== undefined ? DEVANAGARI_TO_ROMAN[char] : char;
+  }
+
+  return output.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Clean and normalize text: removes punctuation, handles currency symbols, lowercase
+ */
+function cleanInput(text) {
+  if (!text) return '';
+  
+  // Transliterate Devanagari if present
+  let cleaned = /[\u0900-\u097F]/.test(text) ? transliterateDevanagari(text) : text;
+  
+  // Strip currency symbols ₹, Rs, Rs. but preserve digits
+  cleaned = cleaned.replace(/₹/g, ' ').replace(/rs\.?/gi, ' ');
+  
+  // Remove commas in numbers like 1,50,000 -> 150000
+  cleaned = cleaned.replace(/(\d),(\d)/g, '$1$2');
+  
+  // Remove special punctuation except spaces
+  cleaned = cleaned.replace(/[.,!?;:'"()\[\]{}_+\-*/\\#@%^&=<>~`]/g, ' ');
+  
+  // Normalize whitespace & lowercase
+  return cleaned.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * Parses number words into a numerical value: "dhai sau" -> 250, "saade chaar sau" -> 450
+ */
+function parseNumberWords(text) {
+  if (!text) return null;
+  
+  // Explicit digit check
+  const digitMatch = text.match(/(\d+(?:\.\d+)?)/);
+  if (digitMatch) {
+    return parseFloat(digitMatch[1]);
+  }
+
+  const words = text.toLowerCase().trim().split(/\s+/);
+  let total = 0;
+  let current = 0;
+  let hasNumber = false;
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+
+    if (word === 'dhai') {
+      current = 2.5;
+      hasNumber = true;
+      continue;
+    }
+
+    if (word === 'saade') {
+      if (i + 1 < words.length) {
+        const nextVal = NUMBER_WORDS[words[i + 1]];
+        if (nextVal !== undefined && nextVal < 100) {
+          current = nextVal + 0.5;
+          i++;
+          hasNumber = true;
+          continue;
+        }
+      }
+    }
+
+    const val = NUMBER_WORDS[word];
+    if (val !== undefined) {
+      hasNumber = true;
+      if (val === 100) {
+        current = (current === 0 ? 1 : current) * 100;
+      } else if (val >= 1000) {
+        current = (current === 0 ? 1 : current) * val;
+        total += current;
+        current = 0;
+      } else {
+        if (current > 0 && val < 10) {
+          current += val;
+        } else {
+          current = val;
+        }
+      }
+    }
+  }
+
+  total += current;
+  return hasNumber ? total : null;
+}
+
+/**
+ * Extracts all numbers (digits or number phrases) from text
+ */
+function extractNumbers(text) {
+  if (!text) return [];
+  const numbers = [];
+  const cleaned = cleanInput(text);
+
+  const digitMatches = cleaned.matchAll(/(\d+(?:\.\d+)?)/g);
+  for (const match of digitMatches) {
+    numbers.push(parseFloat(match[1]));
+  }
+
+  const wordNum = parseNumberWords(cleaned);
+  if (wordNum !== null && !numbers.includes(wordNum)) {
+    numbers.push(wordNum);
+  }
+
+  return numbers;
+}
+
+/**
+ * Detect language of original utterance
+ */
+function detectLanguage(text) {
+  if (!text) return 'en';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  
+  const lower = text.toLowerCase();
+  const hindiMarkers = [
+    'ne', 'ka', 'ki', 'ke', 'ko', 'mein', 'me', 'se', 'liye', 'liya',
+    'diya', 'diye', 'udhaar', 'khata', 'chawal', 'doodh', 'cheeni', 'aaj', 'kitna'
+  ];
+  const count = hindiMarkers.filter(m => new RegExp(`\\b${m}\\b`).test(lower)).length;
+  
+  if (count >= 1) return 'hinglish';
+  return 'en';
+}
+
+/**
+ * Maps unit synonyms to canonical unit name
+ */
+function normalizeUnit(unit) {
+  if (!unit) return 'piece';
+  const u = unit.toLowerCase();
+  for (const [canonical, syns] of Object.entries(UNIT_SYNONYMS)) {
+    if (syns.includes(u)) return canonical;
+  }
+  return u;
+}
+
+function normalizeProduct(name) {
+  if (!name) return null;
+  const n = name.toLowerCase().trim();
+  return PRODUCT_SYNONYMS[n] || null;
+}
+
+function normalizeText(text) {
+  return cleanInput(text);
+}
+
+function isCreditIntent(text) {
+  const cleaned = cleanInput(text);
+  return CREDIT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(cleaned));
+}
+
+function isPaymentIntent(text) {
+  const cleaned = cleanInput(text);
+  return PAYMENT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(cleaned));
+}
+
+function isUndoRequest(text) {
+  const cleaned = cleanInput(text);
+  const words = cleaned.split(/\s+/);
+  return UNDO_KEYWORDS.some(kw => words.includes(kw) || cleaned === kw);
+}
+
+function isQuestion(text) {
+  const cleaned = cleanInput(text);
+  return QUESTION_KEYWORDS.some(kw => cleaned.includes(kw)) || cleaned.includes('?');
+}
+
+
+
+  // --- ENGINE / PARSER ---
+  // engine/parser.js - Voice text to structured transaction
+
+
+
+// Common Indian customer names list for matching and fuzzy distance
+const KNOWN_NAMES = [
+  'ramesh', 'suresh', 'mahesh', 'ganesh', 'rajesh', 'dinesh',
+  'amit', 'rahul', 'vikram', 'sanjay', 'vijay', 'anil', 'sunil',
+  'manoj', 'prakash', 'deepak', 'ashok', 'mohan', 'sohan', 'rohan',
+  'mohit', 'rohit', 'kapil', 'arun', 'varun', 'tarun', 'naveen',
+  'pawan', 'kiran', 'geeta', 'seeta', 'sita', 'meena', 'reena',
+  'priya', 'pooja', 'anita', 'sunita', 'radha', 'shyam'
+];
+
+/**
+ * Parse voice input into structured transaction intent
+ * @param {string} text Raw voice / typed text
+ * @param {Array<string>} existingCustomers Optional array of known customer names
+ * @returns {Object} Structured intent object
+ */
+function parseInput(text, existingCustomers = []) {
+  if (!text || !text.trim()) {
+    return createUnknown('Empty input', 'en');
+  }
+
+  const originalText = text.trim();
+  const lang = detectLanguage(originalText);
+  const cleaned = cleanInput(originalText);
+
+  // 1. Undo Intent Check
+  if (isUndo(cleaned)) {
+    return {
+      type: 'undo',
+      customer: null,
+      items: [],
+      amount: 0,
+      lang,
+      confidence: 1.0,
+      flags: []
+    };
+  }
+
+  // 2. Question Intent Check
+  if (isQuestion(cleaned)) {
+    return parseQuestionIntent(cleaned, lang);
+  }
+
+  // 3. Payment Intent Check
+  if (isPayment(cleaned)) {
+    const payment = parsePaymentIntent(cleaned, originalText, lang, existingCustomers);
+    if (payment.confidence > 0.3) {
+      return payment;
+    }
+  }
+
+  // 4. Sale / Credit Intent Check
+  const saleOrCredit = parseSaleOrCreditIntent(cleaned, originalText, lang, existingCustomers);
+  if (saleOrCredit.confidence > 0.3) {
+    return saleOrCredit;
+  }
+
+  // 5. Unrecognized / Noise
+  return createUnknown("I didn't understand. Please say it like: 2 doodh", lang);
+}
+
+function isUndo(text) {
+  const words = text.split(/\s+/);
+  return UNDO_KEYWORDS.some(kw => words.includes(kw) || text === kw);
+}
+
+function isQuestion(text) {
+  return QUESTION_KEYWORDS.some(kw => text.includes(kw)) ||
+         text.includes('?') ||
+         text.startsWith('what') ||
+         text.startsWith('where') ||
+         text.startsWith('how');
+}
+
+function isPayment(text) {
+  return PAYMENT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(text));
+}
+
+function parseQuestionIntent(text, lang) {
+  const flags = [];
+  let questionType = 'summary';
+
+  if (text.includes('profit') || text.includes('munafa') || text.includes('fayda')) {
+    flags.push('profit_question');
+    questionType = 'profit';
+  } else if (text.includes('loss') || text.includes('nuksaan') || text.includes('losing money') || text.includes('slowest')) {
+    flags.push('loss_question');
+    questionType = 'loss';
+  } else if (text.includes('stock') || text.includes('inventory')) {
+    flags.push('stock_question');
+    questionType = 'stock';
+  } else {
+    flags.push('today_summary');
+  }
+
+  return {
+    type: 'question',
+    customer: null,
+    items: [],
+    amount: 0,
+    lang,
+    confidence: 0.95,
+    flags,
+    questionType
+  };
+}
+
+function parsePaymentIntent(cleaned, original, lang, existingCustomers) {
+  const customerResult = extractCustomer(cleaned, original, existingCustomers);
+  const numbers = extractNumbers(cleaned);
+  const flags = customerResult ? [...customerResult.flags] : [];
+
+  let amount = 0;
+  if (numbers.length > 0) {
+    amount = numbers[numbers.length - 1]; // Payment typically specifies one amount
+  }
+
+  return {
+    type: 'payment',
+    customer: customerResult ? customerResult.name : null,
+    items: [],
+    amount,
+    lang,
+    confidence: amount > 0 ? 0.9 : 0.4,
+    flags
+  };
+}
+
+function parseSaleOrCreditIntent(cleaned, original, lang, existingCustomers) {
+  const isCredit = CREDIT_KEYWORDS.some(kw => new RegExp(`\\b${kw}\\b`).test(cleaned));
+  const customerResult = extractCustomer(cleaned, original, existingCustomers);
+  const flags = customerResult ? [...customerResult.flags] : [];
+
+  // Extract catalog items
+  const items = extractItemsFromText(cleaned);
+  let totalAmount = 0;
+
+  for (const item of items) {
+    totalAmount += item.qty * item.price;
+  }
+
+  // Extract explicit amount if mentioned (e.g., "worth 450", "450 ka", "₹450")
+  const numbers = extractNumbers(cleaned);
+  let explicitAmount = null;
+
+  // Patterns like "450 ka", "worth 450", "450 rupees"
+  const amountPattern = /(\d+(?:\.\d+)?)\s*(?:ka|rs|rupees|worth|rupaye)/i;
+  const match = cleaned.match(amountPattern);
+  if (match) {
+    explicitAmount = parseFloat(match[1]);
+  } else if (numbers.length > 0 && items.length === 0) {
+    explicitAmount = numbers[0];
+  } else if (numbers.length > 0 && items.length === 1 && items[0].product === 'groceries') {
+    explicitAmount = numbers[0];
+  }
+
+  // If groceries without item price
+  if (items.some(it => it.product === 'groceries')) {
+    const grocItem = items.find(it => it.product === 'groceries');
+    if (explicitAmount) {
+      grocItem.price = explicitAmount;
+      totalAmount = explicitAmount;
+    }
+  }
+
+  const finalAmount = explicitAmount !== null ? explicitAmount : totalAmount;
+
+  // If groceries wasn't extracted as an item but credit/sale with amount occurred
+  if (items.length === 0 && finalAmount > 0 && (isCredit || customerResult)) {
+    items.push({
+      product: 'groceries',
+      qty: 1,
+      unit: 'piece',
+      price: finalAmount
+    });
+  }
+
+  // Confidence calculation
+  let confidence = 0;
+  if (items.length > 0 && finalAmount > 0) {
+    confidence = 0.9;
+  } else if (items.length > 0 || finalAmount > 0) {
+    confidence = 0.6;
+  }
+
+  // Intent type
+  let type = 'sale';
+  if (isCredit) {
+    type = 'credit';
+    if (!customerResult) {
+      flags.push('missing_customer');
+      confidence = Math.min(confidence, 0.5);
+    }
+  }
+
+  return {
+    type,
+    customer: customerResult ? customerResult.name : null,
+    items,
+    amount: finalAmount,
+    lang,
+    confidence,
+    flags
+  };
+}
+
+/**
+ * Extracts items and quantities from text
+ */
+function extractItemsFromText(text) {
+  const items = [];
+  const words = text.split(/\s+/);
+  let i = 0;
+
+  while (i < words.length) {
+    const word = words[i];
+
+    // Check if current word is a number
+    let qty = null;
+    if (/^\d+(?:\.\d+)?$/.test(word)) {
+      qty = parseFloat(word);
+    } else if (NUMBER_WORDS[word] !== undefined) {
+      qty = NUMBER_WORDS[word];
+    }
+
+    if (qty !== null && qty > 0) {
+      let lookAhead = i + 1;
+      let unit = null;
+      let productName = null;
+
+      // Check next word for unit
+      if (lookAhead < words.length) {
+        const potentialUnit = normalizeUnit(words[lookAhead]);
+        if (['litre', 'kg', 'piece', 'packet', 'box'].includes(potentialUnit)) {
+          unit = potentialUnit;
+          lookAhead++;
+        }
+      }
+
+      // Skip connecting prepositions like "of", "ka", "ki", "ke" between unit and product (e.g. "2 litres of milk")
+      if (lookAhead < words.length && ['of', 'ka', 'ki', 'ke'].includes(words[lookAhead])) {
+        lookAhead++;
+      }
+
+      // Check next word for product
+      if (lookAhead < words.length) {
+        const candidate = words[lookAhead];
+        const prod = normalizeProduct(candidate);
+        if (prod) {
+          productName = prod;
+          lookAhead++;
+        }
+      }
+
+      if (productName) {
+        const catalogProduct = DEFAULT_PRODUCTS[productName];
+        items.push({
+          product: productName,
+          qty,
+          unit: unit || catalogProduct?.unit || 'piece',
+          price: catalogProduct?.sellPrice || 0
+        });
+        i = lookAhead;
+        continue;
+      }
+    }
+
+    // Direct product mention without preceding number (e.g., "groceries worth 450", "groceries")
+    const directProd = normalizeProduct(word);
+    if (directProd) {
+      // Check if already captured
+      const exists = items.some(it => it.product === directProd);
+      if (!exists) {
+        const catalogProduct = DEFAULT_PRODUCTS[directProd];
+        items.push({
+          product: directProd,
+          qty: 1,
+          unit: catalogProduct?.unit || 'piece',
+          price: catalogProduct?.sellPrice || 0
+        });
+      }
+    }
+
+    i++;
+  }
+
+  return items;
+}
+
+/**
+ * Extracts customer name with fuzzy matching and check_later / new_customer flags
+ */
+function extractCustomer(cleaned, original, existingCustomers = []) {
+  const allKnown = Array.from(new Set([...existingCustomers.map(c => c.toLowerCase()), ...KNOWN_NAMES]));
+  const words = cleaned.split(/\s+/);
+
+  // Common skip words that shouldn't be names
+  const stopWords = new Set([
+    'sold', 'took', 'worth', 'credit', 'paid', 'payment', 'on', 'of', 'in', 'ka', 'ke', 'ki', 'ne', 'ko', 'se',
+    'udhaar', 'khata', 'diya', 'doodh', 'cheeni', 'chawal', 'biscuit', 'groceries', 'litre', 'kilo', 'kg'
+  ]);
+
+  // Look for exact match first
+  for (const word of words) {
+    if (stopWords.has(word)) continue;
+    if (allKnown.includes(word)) {
+      return {
+        name: capitalize(word),
+        flags: existingCustomers.some(c => c.toLowerCase() === word) ? [] : ['new_customer']
+      };
+    }
+  }
+
+  // Look for 1-character typo (e.g. "Rames" -> "Ramesh")
+  for (const word of words) {
+    if (stopWords.has(word) || word.length < 4) continue;
+    for (const known of allKnown) {
+      if (levenshteinDistance(word, known) === 1) {
+        return {
+          name: capitalize(known),
+          flags: ['check_later']
+        };
+      }
+    }
+  }
+
+  // Look for grammatical patterns: "X ne ...", "X took ...", "X paid ...", "X ke khate mein"
+  const patterns = [
+    /^([a-z]{3,15})\s+(?:ne|took|paid|gave|ko)\b/i,
+    /\b(?:ke|ki|ka)\s+khate\s+mein\s+([a-z]{3,15})/i,
+    /([a-z]{3,15})\s+(?:ke|ki|ka)\s+(?:khata|khate|udhaar)/i
+  ];
+
+  for (const pat of patterns) {
+    const match = cleaned.match(pat);
+    if (match) {
+      const candidate = match[1].toLowerCase();
+      if (!stopWords.has(candidate) && candidate.length >= 3) {
+        // Check near match
+        for (const known of allKnown) {
+          if (levenshteinDistance(candidate, known) === 1) {
+            return { name: capitalize(known), flags: ['check_later'] };
+          }
+        }
+        return { name: capitalize(candidate), flags: ['new_customer'] };
+      }
+    }
+  }
+
+  return null;
+}
+
+function levenshteinDistance(a, b) {
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  const matrix = [];
+  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i - 1) === a.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
+        );
+      }
+    }
+  }
+  return matrix[b.length][a.length];
+}
+
+function createUnknown(message, lang = 'en') {
+  return {
+    type: 'unknown',
+    customer: null,
+    items: [],
+    amount: 0,
+    lang,
+    confidence: 0,
+    flags: ['not_understood'],
+    message
+  };
+}
+
+function capitalize(str) {
+  if (!str) return '';
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+
+  // --- ENGINE / LEDGER ---
+  // engine/ledger.js - Core business logic: append-only ledger, derived state, undo reversal, profit & loss
+
+
+
+class Ledger {
+  constructor(initialProducts = DEFAULT_PRODUCTS) {
+    this.initialProducts = initialProducts;
+    this.transactions = [];
+    this.customers = new Map();
+    this.products = new Map();
+    this.checkLater = [];
+
+    this._initializeProducts();
+  }
+
+  _initializeProducts() {
+    this.products.clear();
+    for (const [key, p] of Object.entries(this.initialProducts)) {
+      this.products.set(key, {
+        name: p.name,
+        sellPrice: p.sellPrice,
+        costPrice: p.costPrice,
+        unit: p.unit,
+        stock: p.stock,
+        unitsSold: 0
+      });
+    }
+  }
+
+  /**
+   * Add a transaction from parsed intent
+   * Returns: { success, transaction, warnings, flags, spokenText, cardTitle }
+   */
+  addTransaction(intent) {
+    const result = {
+      success: false,
+      transaction: null,
+      warnings: [],
+      flags: [...(intent.flags || [])],
+      spokenText: '',
+      cardTitle: ''
+    };
+
+    if (!intent) {
+      result.warnings.push('Invalid intent');
+      return result;
+    }
+
+    try {
+      if (intent.type === 'undo') {
+        return this.createReversal();
+      }
+
+      if (intent.type === 'question') {
+        return this.handleQuestion(intent);
+      }
+
+      if (intent.type === 'unknown') {
+        result.warnings.push(intent.message || "I didn't understand. Please say it like: 2 doodh");
+        result.flags.push('not_understood');
+        result.spokenText = intent.message || "I didn't understand. Please say it like: 2 doodh";
+        return result;
+      }
+
+      let tx = null;
+      if (intent.type === 'sale') {
+        tx = this._buildSale(intent);
+      } else if (intent.type === 'credit') {
+        tx = this._buildCredit(intent);
+      } else if (intent.type === 'payment') {
+        tx = this._buildPayment(intent);
+      } else {
+        result.warnings.push(`Unsupported type: ${intent.type}`);
+        return result;
+      }
+
+      // Check for warnings and flags
+      const validation = this.validateTransaction(tx);
+      if (validation.warnings.length > 0) {
+        result.warnings.push(...validation.warnings);
+        result.flags.push('check_later');
+        tx.flags = Array.from(new Set([...tx.flags, 'check_later', ...validation.flags]));
+        this.checkLater.push({
+          transaction: tx,
+          reasons: validation.warnings,
+          timestamp: tx.timestamp
+        });
+      }
+
+      // Apply to append-only log and state
+      this.applyTransaction(tx);
+
+      result.success = true;
+      result.transaction = tx;
+      result.flags = Array.from(new Set([...result.flags, ...tx.flags]));
+
+      // Speech audio: speaks only the total
+      if (tx.amount) {
+        result.spokenText = `₹${tx.amount}`;
+      } else {
+        result.spokenText = 'Done';
+      }
+
+      // Card title
+      result.cardTitle = this._formatCardTitle(tx);
+
+      return result;
+
+    } catch (err) {
+      result.warnings.push(err.message);
+      return result;
+    }
+  }
+
+  _buildSale(intent) {
+    const items = (intent.items || []).map(it => ({ ...it }));
+    let calculated = 0;
+    let profit = 0;
+
+    for (const it of items) {
+      const p = this.products.get(it.product);
+      const sellPrice = it.price || (p ? p.sellPrice : 0);
+      const costPrice = p ? p.costPrice : 0;
+      calculated += sellPrice * it.qty;
+      profit += (sellPrice - costPrice) * it.qty;
+    }
+
+    const amount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculated;
+
+    return {
+      id: this.generateId(),
+      type: 'sale',
+      timestamp: Date.now(),
+      customer: intent.customer || null,
+      items,
+      amount,
+      profit,
+      flags: [...(intent.flags || [])]
+    };
+  }
+
+  _buildCredit(intent) {
+    const items = (intent.items || []).map(it => ({ ...it }));
+    let calculated = 0;
+    let profit = 0;
+
+    for (const it of items) {
+      const p = this.products.get(it.product);
+      const sellPrice = it.price || (p ? p.sellPrice : 0);
+      const costPrice = p ? p.costPrice : 0;
+      calculated += sellPrice * it.qty;
+      profit += (sellPrice - costPrice) * it.qty;
+    }
+
+    const amount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculated;
+
+    return {
+      id: this.generateId(),
+      type: 'credit',
+      timestamp: Date.now(),
+      customer: intent.customer || 'Unknown Customer',
+      items,
+      amount,
+      profit,
+      flags: [...(intent.flags || []), 'credit']
+    };
+  }
+
+  _buildPayment(intent) {
+    return {
+      id: this.generateId(),
+      type: 'payment',
+      timestamp: Date.now(),
+      customer: intent.customer || 'Unknown Customer',
+      items: [],
+      amount: intent.amount || 0,
+      profit: 0,
+      flags: [...(intent.flags || [])]
+    };
+  }
+
+  createReversal() {
+    // Find last non-reversal transaction that has not already been reversed
+    const reversedIds = new Set(
+      this.transactions
+        .filter(t => t.type === 'reversal')
+        .map(t => t.originalTransactionId)
+    );
+
+    let target = null;
+    for (let i = this.transactions.length - 1; i >= 0; i--) {
+      const candidate = this.transactions[i];
+      if (candidate.type !== 'reversal' && !reversedIds.has(candidate.id)) {
+        target = candidate;
+        break;
+      }
+    }
+
+    if (!target) {
+      return {
+        success: false,
+        warnings: ['No transaction to undo'],
+        flags: [],
+        spokenText: 'Nothing to undo',
+        cardTitle: 'Nothing to undo'
+      };
+    }
+
+    const reversalTx = {
+      id: this.generateId(),
+      type: 'reversal',
+      timestamp: Date.now(),
+      originalTransactionId: target.id,
+      customer: target.customer,
+      items: (target.items || []).map(it => ({
+        ...it,
+        qty: -it.qty
+      })),
+      amount: -(target.amount || 0),
+      profit: -(target.profit || 0),
+      flags: ['reversal', 'undo']
+    };
+
+    this.applyTransaction(reversalTx);
+
+    return {
+      success: true,
+      transaction: reversalTx,
+      reversedTarget: target,
+      warnings: [],
+      flags: ['reversal'],
+      spokenText: 'Entry reversed',
+      cardTitle: `↩️ Reversed: ${target.type.toUpperCase()} ₹${target.amount}`
+    };
+  }
+
+  validateTransaction(tx) {
+    const warnings = [];
+    const flags = [];
+
+    // Negative stock check
+    if (tx.items) {
+      for (const it of tx.items) {
+        const prod = this.products.get(it.product);
+        if (prod && it.product !== 'groceries' && prod.stock - it.qty < 0) {
+          warnings.push(`Low stock warning: ${prod.name} will be ${prod.stock - it.qty} (negative stock)`);
+          flags.push('negative_stock');
+        }
+      }
+    }
+
+    // Overpayment check
+    if (tx.type === 'payment' && tx.customer) {
+      const cust = this.customers.get(tx.customer);
+      const currentBalance = cust ? cust.balance : 0;
+      if (tx.amount > currentBalance) {
+        warnings.push(`Payment warning: ₹${tx.amount} exceeds customer balance ₹${currentBalance}`);
+        flags.push('overpayment');
+      }
+    }
+
+    return { warnings, flags };
+  }
+
+  applyTransaction(tx) {
+    this.transactions.push(tx);
+
+    if (tx.type === 'sale') {
+      this._applyStock(tx.items, 1);
+    } else if (tx.type === 'credit') {
+      this._applyStock(tx.items, 1);
+      this._updateCustomerBalance(tx.customer, tx.amount);
+    } else if (tx.type === 'payment') {
+      this._updateCustomerBalance(tx.customer, -tx.amount);
+    } else if (tx.type === 'reversal') {
+      // Reversal has items with negative qty, so adding them restores stock
+      if (tx.items) {
+        for (const it of tx.items) {
+          const prod = this.products.get(it.product);
+          if (prod && it.product !== 'groceries') {
+            prod.stock -= it.qty; // -(-qty) = +qty
+            prod.unitsSold = Math.max(0, prod.unitsSold + it.qty);
+          }
+        }
+      }
+      // Reversal has negative amount
+      const orig = this.transactions.find(t => t.id === tx.originalTransactionId);
+      if (orig && (orig.type === 'credit' || orig.type === 'payment')) {
+        if (orig.type === 'credit') {
+          this._updateCustomerBalance(tx.customer, tx.amount); // negative amount reduces balance
+        } else if (orig.type === 'payment') {
+          this._updateCustomerBalance(tx.customer, -tx.amount); // negative (-(-amount)) increases balance
+        }
+      }
+    }
+  }
+
+  _applyStock(items, sign = 1) {
+    if (!items) return;
+    for (const it of items) {
+      const prod = this.products.get(it.product);
+      if (prod && it.product !== 'groceries') {
+        prod.stock -= (it.qty * sign);
+        prod.unitsSold += (it.qty * sign);
+      }
+    }
+  }
+
+  _updateCustomerBalance(name, delta) {
+    if (!name) return;
+    if (!this.customers.has(name)) {
+      this.customers.set(name, {
+        name,
+        balance: 0,
+        createdAt: Date.now()
+      });
+    }
+    const c = this.customers.get(name);
+    c.balance += delta;
+  }
+
+  handleQuestion(intent) {
+    const qType = intent.questionType || 'summary';
+
+    if (qType === 'profit') {
+      const today = this.getTodayProfit();
+      return {
+        success: true,
+        type: 'question_answer',
+        data: today,
+        spokenText: `Today's profit is ₹${today.profit}`,
+        cardTitle: `📊 Today's Profit: ₹${today.profit} (Revenue ₹${today.revenue})`
+      };
+    }
+
+    if (qType === 'loss') {
+      const loss = this.findMoneyLoss();
+      const product = loss.lowestMarginProduct || loss.slowestSeller || 'None';
+      const text = `Lowest margin product is ${product}`;
+      return {
+        success: true,
+        type: 'question_answer',
+        data: loss,
+        spokenText: text,
+        cardTitle: `📉 Losing money / Lowest margin: ${product}`
+      };
+    }
+
+    if (qType === 'stock') {
+      const stocks = this.getAllStock();
+      return {
+        success: true,
+        type: 'question_answer',
+        data: stocks,
+        spokenText: 'Stock details updated',
+        cardTitle: `📦 Stock checked (${stocks.length} items)`
+      };
+    }
+
+    const summary = this.getTodayProfit();
+    return {
+      success: true,
+      type: 'question_answer',
+      data: summary,
+      spokenText: `Today's sales ₹${summary.revenue}, profit ₹${summary.profit}`,
+      cardTitle: `Today: Sales ₹${summary.revenue} | Profit ₹${summary.profit}`
+    };
+  }
+
+  _formatCardTitle(tx) {
+    if (tx.type === 'sale') {
+      const itemsStr = tx.items.map(it => `${this.products.get(it.product)?.name || it.product} ${it.qty}${it.unit}`).join(' + ');
+      return `✓ ${itemsStr || 'Sale'} = ₹${tx.amount}`;
+    }
+    if (tx.type === 'credit') {
+      return `✓ Credit: ${tx.customer} = ₹${tx.amount}`;
+    }
+    if (tx.type === 'payment') {
+      return `✓ Payment: ${tx.customer} paid ₹${tx.amount}`;
+    }
+    return `Transaction ₹${tx.amount}`;
+  }
+
+  /**
+   * Re-derive entire state from an append-only array of transactions
+   */
+  rebuildFromTransactions(transactionsList = []) {
+    this._initializeProducts();
+    this.customers.clear();
+    this.transactions = [];
+    this.checkLater = [];
+
+    for (const tx of transactionsList) {
+      this.applyTransaction(tx);
+    }
+  }
+
+  getTodayProfit() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const start = today.getTime();
+    const end = start + 86400000;
+
+    let revenue = 0;
+    let costOfGoods = 0;
+    let profit = 0;
+
+    for (const tx of this.transactions) {
+      if (tx.timestamp >= start && tx.timestamp <= end) {
+        if (tx.type === 'sale' || tx.type === 'credit') {
+          revenue += (tx.amount || 0);
+          profit += (tx.profit || 0);
+          costOfGoods += ((tx.amount || 0) - (tx.profit || 0));
+        } else if (tx.type === 'reversal') {
+          revenue += (tx.amount || 0); // amount is negative
+          profit += (tx.profit || 0);   // profit is negative
+        }
+      }
+    }
+
+    return { revenue, costOfGoods, profit };
+  }
+
+  findMoneyLoss() {
+    const productStats = new Map();
+
+    for (const [key, p] of this.products.entries()) {
+      if (key === 'groceries') continue;
+      productStats.set(key, {
+        name: p.name,
+        totalSold: 0,
+        revenue: 0,
+        cost: 0,
+        margin: p.sellPrice > 0 ? (p.sellPrice - p.costPrice) / p.sellPrice : 0
+      });
+    }
+
+    for (const tx of this.transactions) {
+      if ((tx.type === 'sale' || tx.type === 'credit') && tx.items) {
+        for (const it of tx.items) {
+          const stats = productStats.get(it.product);
+          if (stats) {
+            stats.totalSold += it.qty;
+            stats.revenue += it.qty * (it.price || 0);
+          }
+        }
+      }
+    }
+
+    let lowestMarginProduct = null;
+    let lowestMargin = Infinity;
+
+    for (const [key, stats] of productStats.entries()) {
+      if (stats.margin < lowestMargin) {
+        lowestMargin = stats.margin;
+        lowestMarginProduct = stats.name;
+      }
+    }
+
+    // Slowest seller (least sold)
+    let slowestSeller = null;
+    let minSold = Infinity;
+
+    for (const [key, stats] of productStats.entries()) {
+      if (stats.totalSold < minSold) {
+        minSold = stats.totalSold;
+        slowestSeller = stats.name;
+      }
+    }
+
+    return {
+      lowestMarginProduct,
+      lowestMargin,
+      slowestSeller
+    };
+  }
+
+  getCustomerBalance(name) {
+    const c = this.customers.get(name);
+    return c ? c.balance : 0;
+  }
+
+  getProductStock(productKey) {
+    const p = this.products.get(productKey);
+    return p ? p.stock : 0;
+  }
+
+  getAllStock() {
+    return Array.from(this.products.entries()).map(([key, p]) => ({
+      key,
+      name: p.name,
+      stock: p.stock,
+      unit: p.unit,
+      costPrice: p.costPrice,
+      sellPrice: p.sellPrice,
+      unitsSold: p.unitsSold
+    }));
+  }
+
+  getAllCustomers() {
+    return Array.from(this.customers.values());
+  }
+
+  getRecentTransactions(limit = 5) {
+    return this.transactions.slice(-limit).reverse();
+  }
+
+  generateId() {
+    return 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+  }
+
+  exportTransactions() {
+    return [...this.transactions];
+  }
+}
+
+
+  // --- STORE ---
+  // store.js - Hand-written Promise wrapper for IndexedDB (No raw callbacks)
+
+const DB_NAME = 'bolsetu_db';
+const DB_VERSION = 1;
+const TX_STORE = 'transactions';
+
+class Store {
+  constructor() {
+    this.db = null;
+    this._initPromise = null;
+  }
+
+  /**
+   * Initializes IndexedDB database
+   * @returns {Promise<IDBDatabase>}
+   */
+  init() {
+    if (this.db) {
+      return Promise.resolve(this.db);
+    }
+    if (this._initPromise) {
+      return this._initPromise;
+    }
+
+    this._initPromise = new Promise((resolve, reject) => {
+      // Check if IndexedDB is available (browser environment)
+      if (typeof indexedDB === 'undefined') {
+        // Fallback for non-browser/test environments
+        return resolve(null);
+      }
+
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains(TX_STORE)) {
+          const store = db.createObjectStore(TX_STORE, { keyPath: 'id' });
+          store.createIndex('timestamp', 'timestamp', { unique: false });
+          store.createIndex('type', 'type', { unique: false });
+        }
+      };
+
+      request.onsuccess = (event) => {
+        this.db = event.target.result;
+        resolve(this.db);
+      };
+
+      request.onerror = (event) => {
+        reject(new Error('IndexedDB open error: ' + event.target.error));
+      };
+    });
+
+    return this._initPromise;
+  }
+
+  /**
+   * Appends a transaction to IndexedDB
+   * @param {Object} transaction
+   * @returns {Promise<string>}
+   */
+  async saveTransaction(transaction) {
+    const db = await this.init();
+    if (!db) {
+      // Memory / LocalStorage fallback
+      this._saveFallback(transaction);
+      return transaction.id;
+    }
+
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([TX_STORE], 'readwrite');
+      const store = tx.objectStore(TX_STORE);
+      const req = store.put(transaction);
+
+      req.onsuccess = () => resolve(transaction.id);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  /**
+   * Loads all transactions ordered by timestamp
+   * @returns {Promise<Array<Object>>}
+   */
+  async loadTransactions() {
+    const db = await this.init();
+    if (!db) {
+      return this._loadFallback();
+    }
+
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([TX_STORE], 'readonly');
+      const store = tx.objectStore(TX_STORE);
+      const req = store.getAll();
+
+      req.onsuccess = () => {
+        const list = req.result || [];
+        list.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+        resolve(list);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  /**
+   * Clears database
+   * @returns {Promise<void>}
+   */
+  async clearAll() {
+    const db = await this.init();
+    if (!db) {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('bolsetu_fallback_txs');
+      }
+      return;
+    }
+
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([TX_STORE], 'readwrite');
+      const store = tx.objectStore(TX_STORE);
+      const req = store.clear();
+
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  _saveFallback(tx) {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const existing = JSON.parse(localStorage.getItem('bolsetu_fallback_txs') || '[]');
+      existing.push(tx);
+      localStorage.setItem('bolsetu_fallback_txs', JSON.stringify(existing));
+    } catch (e) {
+      console.warn('LocalStorage save failed:', e);
+    }
+  }
+
+  _loadFallback() {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      return JSON.parse(localStorage.getItem('bolsetu_fallback_txs') || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+}
+
+const store = new Store();
+
+
+  // --- INPUT HANDLER ---
+  // input.js - Wispr Flow + Android native mic + Web Speech fallback
+
+class InputHandler {
+  constructor(options = {}) {
+    this.textBox = options.textBox;
+    this.onProcess = options.onProcess || (() => {});
+    this.language = 'auto';
+    this.debounceMs = 700;
+    this.timer = null;
+    this.isListening = false;
+    this.speechRecognizer = null;  // Web Speech API instance
+    this.audioContext = null;
+    this.onMicStateChange = null;
+
+    this._setupInput();
+    this._setupAndroidBridge();
+    this._setupWebSpeechFallback();
+  }
+
+  // ── Android Native Bridge Callbacks (called by MainActivity via evaluateJavascript) ──
+  _setupAndroidBridge() {
+    // These are called from Kotlin via webView.evaluateJavascript(...)
+    window.onAndroidSpeechReady = () => {
+      this.isListening = true;
+      if (this.onMicStateChange) this.onMicStateChange(true);
+    };
+
+    window.onAndroidSpeechPartial = (text) => {
+      if (this.textBox && text) {
+        this.textBox.value = text;
+      }
+    };
+
+    window.onAndroidSpeechResult = (text) => {
+      this.isListening = false;
+      if (this.onMicStateChange) this.onMicStateChange(false);
+      if (text && text.trim()) {
+        if (this.textBox) this.textBox.value = text;
+        clearTimeout(this.timer);
+        this._triggerProcess();
+      }
+    };
+
+    window.onAndroidSpeechError = (err) => {
+      this.isListening = false;
+      if (this.onMicStateChange) this.onMicStateChange(false);
+      console.warn('Android Speech error:', err);
+      if (err === 'no_match' || err === 'timeout') {
+        // Silent — user just didn't speak
+      } else if (err === 'no_permission') {
+        alert('Microphone permission denied. Please allow microphone access in Settings.');
+      }
+    };
+
+    window.onAndroidPermissionResult = (granted) => {
+      if (!granted) {
+        alert('Microphone permission denied. Voice input will not work.');
+      }
+    };
+  }
+
+  _hasAndroidBridge() {
+    return typeof window.AndroidSpeech !== 'undefined' && window.AndroidSpeech !== null;
+  }
+
+  _getLangCode() {
+    if (this.language === 'hi') return 'hi-IN';
+    if (this.language === 'en') return 'en-IN';
+    return 'hi-IN'; // Hinglish → hi-IN recognizer (best for mixed Hindi/English)
+  }
+
+  // ── Web Speech API fallback (browser/desktop) ──
+  _setupWebSpeechFallback() {
+    if (typeof window === 'undefined') return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    this.speechRecognizer = new SpeechRecognition();
+    this.speechRecognizer.lang = 'hi-IN';
+    this.speechRecognizer.continuous = false;
+    this.speechRecognizer.interimResults = true;
+
+    this.speechRecognizer.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          this.textBox.value = event.results[i][0].transcript;
+          clearTimeout(this.timer);
+          this._triggerProcess();
+          return;
+        } else {
+          interim += event.results[i][0].transcript;
+        }
+      }
+      if (interim && this.textBox) this.textBox.value = interim;
+    };
+
+    this.speechRecognizer.onerror = (e) => {
+      console.warn('SpeechRecognition error:', e.error);
+      this.isListening = false;
+      if (this.onMicStateChange) this.onMicStateChange(false);
+    };
+
+    this.speechRecognizer.onend = () => {
+      this.isListening = false;
+      if (this.onMicStateChange) this.onMicStateChange(false);
+    };
+  }
+
+  // ── Input box: 700ms debounce (Wispr Flow typing) ──
+  _setupInput() {
+    if (!this.textBox) return;
+
+    this.textBox.addEventListener('input', () => {
+      const current = this.textBox.value.trim();
+      if (!current) { clearTimeout(this.timer); return; }
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this._triggerProcess(), this.debounceMs);
+    });
+
+    // Keep focus for Wispr Flow (but don't steal from other inputs)
+    document.addEventListener('click', (e) => {
+      const tag = e.target.tagName;
+      if (tag !== 'BUTTON' && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') {
+        this.focus();
+      }
+    });
+  }
+
+  _triggerProcess() {
+    const text = this.textBox ? this.textBox.value.trim() : '';
+    if (!text) return;
+    this.playBeep();
+    if (this.textBox) this.textBox.value = '';
+    this.focus();
+    this.onProcess(text, this.language);
+  }
+
+  focus() {
+    if (this.textBox && document.activeElement !== this.textBox) {
+      try { this.textBox.focus(); } catch (e) {}
+    }
+  }
+
+  setLanguage(lang) {
+    this.language = lang;
+    if (this.speechRecognizer) {
+      this.speechRecognizer.lang = this._getLangCode();
+    }
+  }
+
+  // ── Mic toggle: Android bridge first, Web Speech fallback ──
+  toggleMic() {
+    if (this.isListening) {
+      // Stop listening
+      if (this._hasAndroidBridge()) {
+        try { window.AndroidSpeech.stopListening(); } catch (e) {}
+      } else if (this.speechRecognizer) {
+        this.speechRecognizer.stop();
+      }
+      this.isListening = false;
+      if (this.onMicStateChange) this.onMicStateChange(false);
+      return;
+    }
+
+    // Start listening
+    if (this._hasAndroidBridge()) {
+      // Use Android native recognizer
+      try {
+        window.AndroidSpeech.startListening(this._getLangCode());
+        // onAndroidSpeechReady callback will set isListening = true
+      } catch (err) {
+        console.error('Android bridge start error:', err);
+      }
+    } else if (this.speechRecognizer) {
+      // Web Speech API (browser / desktop)
+      try {
+        this.speechRecognizer.lang = this._getLangCode();
+        this.speechRecognizer.start();
+        this.isListening = true;
+        if (this.onMicStateChange) this.onMicStateChange(true);
+      } catch (err) {
+        console.error('Web Speech start error:', err);
+      }
+    } else {
+      alert('Voice input is not available. Please type your entry in the box.');
+    }
+  }
+
+  // ── Audio beep feedback ──
+  playBeep() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!this.audioContext) this.audioContext = new AudioCtx();
+      if (this.audioContext.state === 'suspended') this.audioContext.resume();
+
+      const osc = this.audioContext.createOscillator();
+      const gain = this.audioContext.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, this.audioContext.currentTime);
+      gain.gain.setValueAtTime(0.12, this.audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.audioContext.currentTime + 0.15);
+      osc.connect(gain);
+      gain.connect(this.audioContext.destination);
+      osc.start();
+      osc.stop(this.audioContext.currentTime + 0.15);
+    } catch (e) {}
+  }
+
+  // ── Text-to-speech ──
+  speak(text) {
+    if (typeof window === 'undefined' || !window.speechSynthesis || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const inVoice = voices.find(v => v.lang.includes('IN') || v.lang.includes('hi'));
+      if (inVoice) utterance.voice = inVoice;
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      console.warn('Speech synthesis error:', e);
+    }
+  }
+}
+
+
+  // --- UI ---
+  // ui.js - Modern light green theme, onboarding, voice feedback, 6 screens, canvas chart
+
+class UI {
+  constructor(ledger, store, inputHandler) {
+    this.ledger = ledger;
+    this.store = store;
+    this.inputHandler = inputHandler;
+    this.activeScreen = 'home';
+    this.lastCardTimeout = null;
+  }
+
+  init() {
+    this._checkOnboarding();
+    this._setupScreenNav();
+    this._setupOfflineBanner();
+    this.render();
+  }
+
+  _checkOnboarding() {
+    const saved = localStorage.getItem('bolsetu_shop_profile');
+    const modal = document.getElementById('onboardingModal');
+    if (!saved && modal) {
+      modal.style.display = 'flex';
+    } else if (saved) {
+      try {
+        const profile = JSON.parse(saved);
+        this.updateProfileDisplay(profile);
+      } catch (e) {}
+    }
+  }
+
+  updateProfileDisplay(profile) {
+    const nameEl = document.getElementById('shopTitleText');
+    const ownerEl = document.getElementById('shopOwnerSubtitle');
+    if (nameEl && profile.shopName) nameEl.textContent = profile.shopName;
+    if (ownerEl && profile.ownerName) ownerEl.textContent = `Namaste, ${profile.ownerName}! 🙏`;
+  }
+
+  _setupScreenNav() {
+    document.querySelectorAll('[data-screen]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-screen');
+        this.switchScreen(target);
+      });
+    });
+  }
+
+  _setupOfflineBanner() {
+    const banner = document.getElementById('offlineBanner');
+    if (!banner) return;
+
+    const check = () => {
+      if (!navigator.onLine) {
+        banner.style.display = 'block';
+        banner.textContent = '⚡ Offline Mode Active • Local voice engine working';
+      } else {
+        banner.style.display = 'none';
+      }
+    };
+
+    window.addEventListener('online', check);
+    window.addEventListener('offline', check);
+    check();
+  }
+
+  switchScreen(screenName) {
+    this.activeScreen = screenName;
+
+    // Update bottom nav active state
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      if (b.getAttribute('data-screen') === screenName) {
+        b.classList.add('active');
+      } else {
+        b.classList.remove('active');
+      }
+    });
+
+    // Update screen views
+    document.querySelectorAll('.screen-view').forEach(s => {
+      if (s.id === `screen-${screenName}`) {
+        s.classList.add('active');
+      } else {
+        s.classList.remove('active');
+      }
+    });
+
+    this.renderActiveScreen();
+  }
+
+  render() {
+    this.renderActiveScreen();
+  }
+
+  renderActiveScreen() {
+    switch (this.activeScreen) {
+      case 'home':
+        this.renderHome();
+        break;
+      case 'today':
+        this.renderToday();
+        break;
+      case 'udhaar':
+        this.renderUdhaar();
+        break;
+      case 'stock':
+        this.renderStock();
+        break;
+      case 'reports':
+        this.renderReports();
+        break;
+      case 'checklater':
+        this.renderCheckLater();
+        break;
+    }
+  }
+
+  renderHome() {
+    // Quick Stat Badges
+    const today = this.ledger.getTodayProfit();
+    const customers = this.ledger.getAllCustomers();
+    let totalCredit = 0;
+    for (const c of customers) totalCredit += c.balance;
+
+    const homeSalesEl = document.getElementById('homeMetricSales');
+    const homeCreditEl = document.getElementById('homeMetricCredit');
+    const homeProfitEl = document.getElementById('homeMetricProfit');
+
+    if (homeSalesEl) homeSalesEl.textContent = `₹${today.revenue}`;
+    if (homeCreditEl) homeCreditEl.textContent = `₹${totalCredit}`;
+    if (homeProfitEl) homeProfitEl.textContent = `₹${today.profit}`;
+
+    // Recent Entries
+    const recentEl = document.getElementById('homeRecentList');
+    if (!recentEl) return;
+
+    const list = this.ledger.getRecentTransactions(5);
+    if (list.length === 0) {
+      recentEl.innerHTML = `
+        <div class="empty-state-card">
+          <div style="font-size:2rem; margin-bottom:4px;">🎙️</div>
+          <div style="font-weight:600; color:#065f46;">No transactions yet</div>
+          <div style="font-size:0.8rem; color:#64748b;">Tap the microphone or say "2 doodh 1 kilo cheeni"</div>
+        </div>
+      `;
+      return;
+    }
+
+    recentEl.innerHTML = list.map(tx => this._renderTxRow(tx)).join('');
+  }
+
+  renderToday() {
+    const today = this.ledger.getTodayProfit();
+    const revEl = document.getElementById('todayTotalSales');
+    const profEl = document.getElementById('todayTotalProfit');
+    const txCountEl = document.getElementById('todayTxCount');
+    const listEl = document.getElementById('todayTxList');
+
+    if (revEl) revEl.textContent = `₹${today.revenue}`;
+    if (profEl) profEl.textContent = `₹${today.profit}`;
+
+    const todayTxs = this.ledger.transactions.filter(t => {
+      const d = new Date(t.timestamp);
+      const now = new Date();
+      return d.toDateString() === now.toDateString();
+    }).reverse();
+
+    if (txCountEl) txCountEl.textContent = `${todayTxs.length} entries`;
+
+    if (listEl) {
+      if (todayTxs.length === 0) {
+        listEl.innerHTML = '<div class="empty-state-card">No transactions recorded today yet.</div>';
+      } else {
+        listEl.innerHTML = todayTxs.map(tx => this._renderTxRow(tx)).join('');
+      }
+    }
+  }
+
+  renderUdhaar() {
+    const listEl = document.getElementById('udhaarList');
+    const totalCreditEl = document.getElementById('totalUdhaarAmount');
+    if (!listEl) return;
+
+    const customers = this.ledger.getAllCustomers();
+    let totalDebt = 0;
+    for (const c of customers) totalDebt += c.balance;
+
+    if (totalCreditEl) totalCreditEl.textContent = `₹${totalDebt}`;
+
+    if (customers.length === 0) {
+      listEl.innerHTML = '<div class="empty-state-card">No active khata debt! Everyone is settled up.</div>';
+      return;
+    }
+
+    listEl.innerHTML = customers.map(c => `
+      <div class="card-item customer-card">
+        <div class="avatar-circle">${c.name.charAt(0).toUpperCase()}</div>
+        <div style="flex:1; margin-left:12px;">
+          <div class="card-title">${c.name}</div>
+          <div class="card-sub">${c.balance > 0 ? 'Pending Udhaar' : 'Account Settled'}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="balance-tag ${c.balance > 0 ? 'text-amber' : 'text-green'}">
+            ₹${c.balance}
+          </div>
+          ${c.balance > 0 ? `
+            <button class="whatsapp-btn" onclick="sendWhatsAppReminder('${c.name}', ${c.balance})">
+              💬 Remind
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  renderStock() {
+    const listEl = document.getElementById('stockTableBody');
+    if (!listEl) return;
+
+    const stocks = this.ledger.getAllStock().filter(s => s.key !== 'groceries');
+    listEl.innerHTML = stocks.map(s => {
+      const pct = Math.min(100, Math.round((s.stock / 50) * 100));
+      const isLow = s.stock <= 5;
+      return `
+        <div class="card-item stock-card">
+          <div style="flex:1;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="card-title">${s.name}</span>
+              <span class="stock-qty-badge ${isLow ? 'low-stock' : ''}">${s.stock} ${s.unit}</span>
+            </div>
+            <div class="card-sub" style="margin: 4px 0;">
+              Sell: ₹${s.sellPrice}/${s.unit} • Cost: ₹${s.costPrice} • Sold: ${s.unitsSold}
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill ${isLow ? 'fill-red' : 'fill-green'}" style="width: ${pct}%;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  renderReports() {
+    const canvas = document.getElementById('sevenDayCanvas');
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+
+    canvas.width = rect.width * dpr;
+    canvas.height = 240 * dpr;
+    ctx.scale(dpr, dpr);
+
+    const width = rect.width;
+    const height = 240;
+
+    const days = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const label = d.toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+      days.push({
+        dateStr: d.toDateString(),
+        label,
+        revenue: 0,
+        profit: 0
+      });
+    }
+
+    for (const tx of this.ledger.transactions) {
+      const txDateStr = new Date(tx.timestamp).toDateString();
+      const match = days.find(d => d.dateStr === txDateStr);
+      if (match) {
+        if (tx.type === 'sale' || tx.type === 'credit' || tx.type === 'reversal') {
+          match.revenue += (tx.amount || 0);
+          match.profit += (tx.profit || 0);
+        }
+      }
+    }
+
+    ctx.clearRect(0, 0, width, height);
+
+    const maxVal = Math.max(...days.map(d => d.revenue), 200);
+    const padX = 40;
+    const padY = 30;
+    const chartW = width - padX * 2;
+    const chartH = height - padY * 2;
+    const barW = Math.min(34, chartW / 7 - 10);
+
+    // Subtle horizontal gridlines
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.fillStyle = '#94a3b8';
+
+    for (let g = 0; g <= 4; g++) {
+      const y = padY + (chartH / 4) * g;
+      const val = Math.round(maxVal - (maxVal / 4) * g);
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(width - padX, y);
+      ctx.stroke();
+      ctx.fillText(`₹${val}`, 5, y + 3);
+    }
+
+    // Emerald gradient bars
+    days.forEach((d, i) => {
+      const step = chartW / 7;
+      const x = padX + i * step + (step - barW) / 2;
+      const barH = (Math.max(0, d.revenue) / maxVal) * chartH;
+      const y = padY + chartH - barH;
+
+      const grad = ctx.createLinearGradient(0, y, 0, y + barH);
+      grad.addColorStop(0, '#10b981'); // Emerald 500
+      grad.addColorStop(1, '#059669'); // Emerald 600
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, barH, [6, 6, 0, 0]);
+      ctx.fill();
+
+      if (d.revenue > 0) {
+        ctx.fillStyle = '#065f46';
+        ctx.font = 'bold 10px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`₹${d.revenue}`, x + barW / 2, y - 6);
+      }
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '11px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.label, x + barW / 2, height - 10);
+    });
+
+    const loss = this.ledger.findMoneyLoss();
+    const lossEl = document.getElementById('reportLowestMargin');
+    if (lossEl) {
+      lossEl.textContent = loss.lowestMarginProduct || 'None';
+    }
+  }
+
+  renderCheckLater() {
+    const listEl = document.getElementById('checkLaterList');
+    const badge = document.getElementById('checkLaterBadge');
+    if (!listEl) return;
+
+    const list = this.ledger.checkLater;
+    if (badge) {
+      badge.textContent = list.length;
+      badge.style.display = list.length > 0 ? 'inline-block' : 'none';
+    }
+
+    if (list.length === 0) {
+      listEl.innerHTML = `
+        <div class="empty-state-card">
+          <div style="font-size:2rem; margin-bottom:4px;">✨</div>
+          <div style="font-weight:600; color:#065f46;">All entries clear!</div>
+          <div style="font-size:0.8rem; color:#64748b;">No conflicting stock or unclear entries.</div>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = list.map(item => `
+      <div class="card-item flagged-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="card-title text-amber">⚠️ ${item.transaction.type.toUpperCase()}: ₹${item.transaction.amount}</div>
+          <div class="card-sub">${new Date(item.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
+        </div>
+        <div class="card-sub" style="margin-top: 4px;">
+          Customer: <strong>${item.transaction.customer || 'N/A'}</strong>
+        </div>
+        <div class="flag-reasons">
+          ${item.reasons.map(r => `<span class="flag-tag">${r}</span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  showFeedbackCard(cardTitle, tx) {
+    const card = document.getElementById('feedbackCard');
+    const titleEl = document.getElementById('feedbackCardTitle');
+    const undoBtn = document.getElementById('feedbackCardUndo');
+
+    if (!card || !titleEl) return;
+
+    clearTimeout(this.lastCardTimeout);
+    titleEl.textContent = cardTitle;
+    card.style.display = 'flex';
+
+    if (undoBtn) {
+      undoBtn.onclick = () => {
+        window.triggerUndo();
+      };
+    }
+
+    this.lastCardTimeout = setTimeout(() => {
+      card.style.display = 'none';
+    }, 6000);
+  }
+
+  _renderTxRow(tx) {
+    const isCredit = tx.type === 'credit';
+    const isPayment = tx.type === 'payment';
+    const isReversal = tx.type === 'reversal';
+
+    let typeTag = 'SALE';
+    let typeClass = 'tag-sale';
+    if (isCredit) { typeTag = 'UDHAAR'; typeClass = 'tag-credit'; }
+    if (isPayment) { typeTag = 'PAYMENT'; typeClass = 'tag-payment'; }
+    if (isReversal) { typeTag = 'REVERSED'; typeClass = 'tag-reversal'; }
+
+    const itemsStr = tx.items?.length
+      ? tx.items.map(i => `${i.qty} ${i.product}`).join(', ')
+      : '';
+    const custStr = tx.customer ? ` • ${tx.customer}` : '';
+
+    return `
+      <div class="card-item tx-item ${typeClass}">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="type-pill ${typeClass}">${typeTag}</span>
+            <span class="card-title" style="color: #0f172a;">₹${Math.abs(tx.amount || 0)}</span>
+          </div>
+          <div class="card-sub" style="margin-top:2px;">
+            ${itemsStr}${custStr}
+          </div>
+        </div>
+        <div class="card-sub" style="font-size:0.75rem; text-align:right;">
+          ${new Date(tx.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        </div>
+      </div>
+    `;
+  }
+}
+
+// Global WhatsApp reminder helper
+window.sendWhatsAppReminder = (name, amount) => {
+  const msg = encodeURIComponent(`Namaste ${name} ji, aapka BolSetu Vyapar par ₹${amount} ka hisaab baaki hai. Kripya samay par chuka dein. Dhanyawaad!`);
+  window.open(`https://api.whatsapp.com/send?text=${msg}`, '_blank');
+};
+
+
+  // --- APP STATE ---
+  const ledger = new Ledger();
+  let ui = null;
+  let inputHandler = null;
+  let selectedLang = 'hinglish';
+
+  // --- MODAL / ONBOARDING FUNCTIONS (attached to window IMMEDIATELY, before DOMContentLoaded) ---
+  window.selectModalLang = function(lang) {
+    selectedLang = lang;
+    document.querySelectorAll('.lang-card').forEach(function(c) {
+      c.classList.remove('selected');
+    });
+    var card = document.querySelector('.lang-card[data-lang="' + lang + '"]');
+    if (card) card.classList.add('selected');
+  };
+
+  window.saveOnboardingProfile = function() {
+    var shopInput = document.getElementById('modalShopName');
+    var ownerInput = document.getElementById('modalOwnerName');
+    var shopName = (shopInput && shopInput.value.trim()) || 'BolSetu Vyapar';
+    var ownerName = (ownerInput && ownerInput.value.trim()) || 'Shopkeeper';
+    var profile = { shopName: shopName, ownerName: ownerName, lang: selectedLang };
+    try { localStorage.setItem('bolsetu_shop_profile', JSON.stringify(profile)); } catch(e){}
+    if (ui) ui.updateProfileDisplay(profile);
+    if (inputHandler) inputHandler.setLanguage(selectedLang);
+    var langTag = document.getElementById('activeLangTag');
+    if (langTag) langTag.textContent = 'Lang: ' + selectedLang.toUpperCase();
+    var modal = document.getElementById('onboardingModal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.openProfileModal = function() {
+    var modal = document.getElementById('onboardingModal');
+    if (modal) modal.style.display = 'flex';
+  };
+
+  window.triggerUndo = async function() {
+    var undoIntent = parseInput('galat');
+    var result = ledger.addTransaction(undoIntent);
+    if (result.success && result.transaction) {
+      await store.saveTransaction(result.transaction);
+    }
+    if (result.spokenText && inputHandler) inputHandler.speak(result.spokenText);
+    if (result.cardTitle && ui) ui.showFeedbackCard(result.cardTitle, result.transaction);
+    if (ui) ui.render();
+  };
+
+  window.simulateVoice = function(text) {
+    var box = document.getElementById('voiceInputBox');
+    if (box) box.value = text;
+    handleVoiceInput(text, inputHandler ? inputHandler.language : 'hinglish');
+    if (box) box.value = '';
+  };
+
+  // --- APP INIT ---
+  async function handleVoiceInput(text, lang) {
+    if (!text || !text.trim()) return;
+    var existingCustomers = ledger.getAllCustomers().map(function(c) { return c.name; });
+    var intent = parseInput(text, existingCustomers);
+    var result = ledger.addTransaction(intent);
+    if (result.success && result.transaction) {
+      await store.saveTransaction(result.transaction);
+    }
+    if (result.spokenText && inputHandler) {
+      inputHandler.speak(result.spokenText);
+    }
+    if (result.cardTitle && ui) {
+      ui.showFeedbackCard(result.cardTitle, result.transaction);
+    }
+    if (ui) ui.render();
+  }
+
+  async function initApp() {
+    // 1. Load transactions from IndexedDB
+    try {
+      var savedTxs = await store.loadTransactions();
+      if (savedTxs && savedTxs.length > 0) {
+        ledger.rebuildFromTransactions(savedTxs);
+      }
+    } catch (err) {
+      console.warn('IndexedDB load error:', err);
+    }
+
+    // 2. Setup InputHandler
+    inputHandler = new InputHandler({
+      textBox: document.getElementById('voiceInputBox'),
+      onProcess: handleVoiceInput
+    });
+
+    var micBtn = document.getElementById('micBtn');
+    if (micBtn) {
+      micBtn.addEventListener('click', function() {
+        inputHandler.toggleMic();
+      });
+      inputHandler.onMicStateChange = function(listening) {
+        if (listening) {
+          micBtn.classList.add('listening');
+        } else {
+          micBtn.classList.remove('listening');
+        }
+      };
+    }
+
+    // 3. Setup UI
+    ui = new UI(ledger, store, inputHandler);
+    ui.init();
+
+    // 4. Load saved profile & language
+    try {
+      var savedProfile = localStorage.getItem('bolsetu_shop_profile');
+      if (savedProfile) {
+        var prof = JSON.parse(savedProfile);
+        if (prof.lang) {
+          selectedLang = prof.lang;
+          inputHandler.setLanguage(prof.lang);
+          var langTag = document.getElementById('activeLangTag');
+          if (langTag) langTag.textContent = 'Lang: ' + prof.lang.toUpperCase();
+          // Reflect selection in modal
+          document.querySelectorAll('.lang-card').forEach(function(c) {
+            c.classList.remove('selected');
+          });
+          var selCard = document.querySelector('.lang-card[data-lang="' + prof.lang + '"]');
+          if (selCard) selCard.classList.add('selected');
+        }
+        if (prof.shopName || prof.ownerName) {
+          ui.updateProfileDisplay(prof);
+        }
+      }
+    } catch(e){}
+
+    // 5. Event delegation for lang cards (belt + suspenders approach)
+    var langGrid = document.querySelector('.lang-grid');
+    if (langGrid) {
+      langGrid.addEventListener('click', function(e) {
+        var card = e.target.closest('.lang-card');
+        if (card) {
+          window.selectModalLang(card.getAttribute('data-lang'));
+        }
+      });
+    }
+
+    // 6. Event delegation for modal submit button
+    var submitBtn = document.querySelector('.modal-submit-btn');
+    if (submitBtn) {
+      submitBtn.addEventListener('click', window.saveOnboardingProfile);
+    }
+
+    // 7. Event delegation for profile/settings button
+    var profileBtn = document.querySelector('.header-profile-btn');
+    if (profileBtn) {
+      profileBtn.addEventListener('click', window.openProfileModal);
+    }
+
+    // 8. Undo button in feedback card
+    var undoBtn = document.getElementById('feedbackCardUndo');
+    if (undoBtn) {
+      undoBtn.addEventListener('click', window.triggerUndo);
+    }
+
+    // 9. Send button
+    var sendBtn = document.getElementById('sendBtn');
+    if (sendBtn) {
+      sendBtn.addEventListener('click', function() {
+        var box = document.getElementById('voiceInputBox');
+        var text = box ? box.value.trim() : '';
+        if (text) {
+          handleVoiceInput(text, inputHandler ? inputHandler.language : 'hinglish');
+          if (box) box.value = '';
+        }
+      });
+    }
+
+    // 10. Enter key sends
+    var voiceBox = document.getElementById('voiceInputBox');
+    if (voiceBox) {
+      voiceBox.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          var text = voiceBox.value.trim();
+          if (text) {
+            handleVoiceInput(text, inputHandler ? inputHandler.language : 'hinglish');
+            voiceBox.value = '';
+          }
+        }
+      });
+    }
+
+    // 12. Service worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(function() {});
+    }
+
+    // 11. Show onboarding modal if first time
+    try {
+      var existingProf = localStorage.getItem('bolsetu_shop_profile');
+      if (!existingProf) {
+        var modal = document.getElementById('onboardingModal');
+        if (modal) modal.style.display = 'flex';
+      }
+    } catch(e) {
+      var modal = document.getElementById('onboardingModal');
+      if (modal) modal.style.display = 'flex';
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+  } else {
+    initApp();
+  }
+})();
+
+</script>
+</body>
+</html>

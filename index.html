@@ -1,10 +1,926 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta http-equiv="refresh" content="0; url=/ui/">
-  <script>window.location.href = '/ui/';</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>BolSetu - Voice Vyapar Ledger</title>
+  
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#059669">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="./ui/icon-192.png">
+
+  <style>
+    :root {
+      --primary: #059669; /* Emerald 600 */
+      --primary-dark: #065f46;
+      --primary-light: #10b981;
+      --mint-bg: #ecfdf5;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #0284c7;
+      --nav-h: 70px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 40%, #f8fafc 100%);
+      color: var(--text-main);
+      line-height: 1.4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: var(--nav-h);
+    }
+
+    .container {
+      max-width: 580px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 14px;
+      flex: 1;
+    }
+
+    /* Top App Header (Light Green Gradient Bar) */
+    .top-header {
+      background: linear-gradient(135deg, #065f46 0%, #059669 60%, #10b981 100%);
+      color: white;
+      padding: 14px 16px;
+      border-radius: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 16px rgba(5, 150, 105, 0.25);
+    }
+    .header-info h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .header-sub {
+      font-size: 0.8rem;
+      opacity: 0.9;
+      margin-top: 2px;
+    }
+    .header-profile-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: white;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Offline Banner */
+    #offlineBanner {
+      display: none;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      text-align: center;
+      padding: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    /* Onboarding / Language & Login Modal */
+    #onboardingModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: white;
+      border-radius: 20px;
+      padding: 22px;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal-title { font-size: 1.25rem; font-weight: 800; color: #065f46; margin-bottom: 4px; }
+    .modal-sub { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 16px; }
+    
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 4px; }
+    .form-input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+    }
+    .form-input:focus { border-color: var(--primary); }
+
+    .lang-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .lang-card {
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      padding: 8px 4px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .lang-card.selected {
+      background: #ecfdf5;
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .modal-submit-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: white;
+      border: none;
+      padding: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
+    }
+
+    /* Floating Confirmation & Undo Card */
+    #feedbackCard {
+      display: none;
+      background: #065f46;
+      color: white;
+      padding: 12px 16px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 6px 20px rgba(6, 95, 70, 0.3);
+      animation: slideDown 0.25s ease-out;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #feedbackCardTitle { font-weight: 700; font-size: 0.95rem; }
+    #feedbackCardUndo {
+      background: rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      color: white;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    /* Voice Centerpiece Card */
+    .voice-hub {
+      background: white;
+      border: 1px solid #d1fae5;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 24px rgba(5, 150, 105, 0.08);
+    }
+    .voice-hub-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .auto-mode-badge {
+      background: #ecfdf5;
+      color: var(--primary);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #a7f3d0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulseGreen 1s infinite alternate;
+    }
+    @keyframes pulseGreen {
+      from { transform: scale(0.8); opacity: 0.6; }
+      to { transform: scale(1.3); opacity: 1; }
+    }
+
+    .voice-interactive-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #voiceInputBox {
+      flex: 1;
+      height: 52px;
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      color: var(--text-main);
+      font-size: 1rem;
+      padding: 12px 14px;
+      outline: none;
+      resize: none;
+      line-height: 1.3;
+    }
+    #voiceInputBox:focus {
+      border-color: var(--primary);
+      background: white;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+    }
+
+    .send-action {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      border: none;
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .send-action:active { transform: scale(0.93); }
+
+    .big-mic-action {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      border: none;
+      width: 54px;
+      height: 52px;
+      border-radius: 14px;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+      transition: all 0.2s;
+    }
+    .big-mic-action:active { transform: scale(0.95); }
+    .big-mic-action.listening {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      animation: micWave 0.8s infinite alternate;
+    }
+    @keyframes micWave {
+      from { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.5); }
+      to { box-shadow: 0 0 0 12px rgba(234, 88, 12, 0); }
+    }
+
+    .voice-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .voice-chip {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: #334155;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .voice-chip:hover, .voice-chip:active {
+      background: #ecfdf5;
+      color: var(--primary-dark);
+      border-color: var(--primary-light);
+    }
+
+    /* Screen Views */
+    .screen-view { display: none; }
+    .screen-view.active { display: block; }
+
+    /* Home Stat Cards (3 Columns) */
+    .stat-row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .stat-lbl { font-size: 0.72rem; color: var(--text-sub); font-weight: 600; }
+    .stat-val { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+
+    /* Section Titles */
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Card Items */
+    .card-list { display: flex; flex-direction: column; gap: 8px; }
+    .card-item {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    }
+    .card-title { font-weight: 700; font-size: 0.95rem; color: var(--text-main); }
+    .card-sub { font-size: 0.8rem; color: var(--text-sub); }
+
+    /* Transaction Pills */
+    .tx-item { border-left: 4px solid var(--primary); }
+    .tx-item.tag-credit { border-left-color: var(--amber); }
+    .tx-item.tag-payment { border-left-color: var(--blue); }
+    .tx-item.tag-reversal { border-left-color: var(--red); }
+
+    .type-pill {
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      letter-spacing: 0.3px;
+    }
+    .type-pill.tag-sale { background: #d1fae5; color: #065f46; }
+    .type-pill.tag-credit { background: #fef3c7; color: #92400e; }
+    .type-pill.tag-payment { background: #e0f2fe; color: #075985; }
+    .type-pill.tag-reversal { background: #fee2e2; color: #991b1b; }
+
+    /* Customer Cards */
+    .customer-card {
+      display: flex;
+      align-items: center;
+    }
+    .avatar-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      font-weight: 800;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .whatsapp-btn {
+      background: #25d366;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    /* Stock Cards */
+    .stock-card { display: block; }
+    .stock-qty-badge {
+      background: #ecfdf5;
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .stock-qty-badge.low-stock { background: #fee2e2; color: #991b1b; }
+    .progress-bar-bg {
+      background: #f1f5f9;
+      height: 6px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-bar-fill { height: 100%; border-radius: 999px; }
+    .fill-green { background: #10b981; }
+    .fill-red { background: #ef4444; }
+
+    /* Canvas Chart */
+    .chart-box {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    }
+    #sevenDayCanvas {
+      width: 100%;
+      height: 240px;
+      display: block;
+    }
+
+    /* Flagged Cards */
+    .flagged-card { border-left: 4px solid var(--amber); display: block; }
+    .flag-reasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .flag-tag {
+      font-size: 0.7rem;
+      background: #fef3c7;
+      color: #92400e;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .empty-state-card {
+      background: white;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 14px;
+      text-align: center;
+      padding: 24px 12px;
+    }
+
+    /* Light Bottom Navigation Bar */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: var(--nav-h);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
+      z-index: 100;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.04);
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      position: relative;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 10px;
+      transition: all 0.15s;
+    }
+    .nav-btn .icon { font-size: 1.25rem; }
+    .nav-btn.active {
+      color: #065f46;
+      background: #ecfdf5;
+    }
+    .badge {
+      position: absolute;
+      top: 0px;
+      right: 6px;
+      background: #ef4444;
+      color: white;
+      font-size: 0.65rem;
+      font-weight: 800;
+      border-radius: 999px;
+      padding: 1px 5px;
+    }
+
+    .text-green { color: #059669; }
+    .text-amber { color: #d97706; }
+    .text-red { color: #dc2626; }
+    .text-blue { color: #0284c7; }
+  </style>
 </head>
 <body>
-  <p>Redirecting to <a href="/ui/">BolSetu UI</a>...</p>
+  <!-- Offline Banner -->
+  <div id="offlineBanner">⚡ Offline Mode Active • Local voice engine working</div>
+
+  <div class="container">
+    <!-- Top Green Header -->
+    <header class="top-header">
+      <div class="header-info">
+        <h1 id="shopTitleText">🎙️ BolSetu Vyapar</h1>
+        <div class="header-sub" id="shopOwnerSubtitle">Namaste! 🙏</div>
+      </div>
+      <button class="header-profile-btn" id="settingsBtn">
+        ⚙️ Settings
+      </button>
+    </header>
+
+    <!-- Floating Feedback / Undo Card -->
+    <div id="feedbackCard">
+      <div id="feedbackCardTitle">✓ Milk 2L + Sugar 1kg = ₹165</div>
+      <button id="feedbackCardUndo">Undo</button>
+    </div>
+
+    <!-- Voice Centerpiece Hub -->
+    <div class="voice-hub">
+      <div class="voice-hub-top">
+        <span class="auto-mode-badge">
+          <span class="pulse-dot"></span>
+          Auto Voice & Read Aloud Active
+        </span>
+        <div style="font-size:0.75rem; color:#64748b; font-weight:600;" id="activeLangTag">
+          Lang: Hinglish
+        </div>
+      </div>
+
+      <div class="voice-interactive-row">
+        <textarea id="voiceInputBox" rows="1" placeholder="Bolie ya likhiye: '2 doodh 1 kilo cheeni'..."></textarea>
+        <button id="sendBtn" class="send-action" title="Send">➤</button>
+        <button id="micBtn" class="big-mic-action" title="Tap to Speak">🎤</button>
+      </div>
+    </div>
+
+    <!-- Screen 1: Home (Default) -->
+    <div id="screen-home" class="screen-view active">
+      <div class="stat-row-3">
+        <div class="stat-box">
+          <div class="stat-lbl">Today Sales</div>
+          <div class="stat-val text-green" id="homeMetricSales">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Udhaar (Khata)</div>
+          <div class="stat-val text-amber" id="homeMetricCredit">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Net Profit</div>
+          <div class="stat-val text-blue" id="homeMetricProfit">₹0</div>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>Recent Activity</span>
+        <span style="font-size: 0.75rem; color: var(--text-sub);">Last 5 Entries</span>
+      </div>
+      <div id="homeRecentList" class="card-list"></div>
+    </div>
+
+    <!-- Screen 2: Today -->
+    <div id="screen-today" class="screen-view">
+      <div class="section-title">Today's Daily Ledger</div>
+      <div class="stat-row-3" style="grid-template-columns: 1fr 1fr;">
+        <div class="stat-box">
+          <div class="stat-lbl">Today's Revenue</div>
+          <div class="stat-val text-green" id="todayTotalSales">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Today's Net Profit</div>
+          <div class="stat-val text-blue" id="todayTotalProfit">₹0</div>
+        </div>
+      </div>
+      <div class="section-title">
+        <span>All Today's Entries</span>
+        <span id="todayTxCount" class="card-sub">0 entries</span>
+      </div>
+      <div id="todayTxList" class="card-list"></div>
+    </div>
+
+    <!-- Screen 3: Udhaar (Khata) -->
+    <div id="screen-udhaar" class="screen-view">
+      <div class="section-title">
+        <span>Customer Khata Balances</span>
+        <span id="totalUdhaarAmount" class="text-amber" style="font-weight:800; font-size:1.05rem;">₹0</span>
+      </div>
+      <div id="udhaarList" class="card-list"></div>
+    </div>
+
+    <!-- Screen 4: Stock -->
+    <div id="screen-stock" class="screen-view">
+      <div class="section-title">Inventory & Stock Tracking</div>
+      <div id="stockTableBody" class="card-list"></div>
+    </div>
+
+    <!-- Screen 5: Reports (Canvas Chart) -->
+    <div id="screen-reports" class="screen-view">
+      <div class="section-title">7-Day Sales & Profit Performance</div>
+      <div class="chart-box">
+        <canvas id="sevenDayCanvas"></canvas>
+      </div>
+      <div class="card-item" style="margin-top: 10px;">
+        <div>
+          <div class="card-title">Lowest Margin / Money Loss Product</div>
+          <div class="card-sub">Product with lowest gross profit margin</div>
+        </div>
+        <div id="reportLowestMargin" class="text-amber" style="font-weight:800; font-size:1.1rem;">-</div>
+      </div>
+    </div>
+
+    <!-- Screen 6: Check Later -->
+    <div id="screen-checklater" class="screen-view">
+      <div class="section-title">
+        <span>Flagged Entries for Review</span>
+        <span class="card-sub">Negative stock, overpayments</span>
+      </div>
+      <div id="checkLaterList" class="card-list"></div>
+    </div>
+  </div>
+
+  <!-- Onboarding & Settings Modal -->
+  <div id="onboardingModal">
+    <div class="modal-box">
+      <div class="modal-title">🏪 BolSetu Setup</div>
+      <div class="modal-sub">Set up your shop details and preferred language</div>
+
+      <div class="form-group">
+        <label>Primary Language (भाषा चुनें)</label>
+        <div class="lang-grid">
+          <div class="lang-card" data-lang="hi">हिंदी</div>
+          <div class="lang-card selected" data-lang="hinglish">Hinglish</div>
+          <div class="lang-card" data-lang="en">English</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Shop / Business Name (दुकान का नाम)</label>
+        <input type="text" id="modalShopName" class="form-input" placeholder="e.g. Sharma Kirana Store" value="Maa Vaishno Kirana" />
+      </div>
+
+      <div class="form-group">
+        <label>Your Name (दुकानदार का नाम)</label>
+        <input type="text" id="modalOwnerName" class="form-input" placeholder="e.g. Ramesh Sharma" value="Rameshwar Ji" />
+      </div>
+
+      <button class="modal-submit-btn" id="onboardingSaveBtn">
+        Start Vyapar (व्यापार शुरू करें) 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation: Exactly Six Screens -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-screen="home">
+      <span class="icon">🏠</span>
+      <span>Home</span>
+    </button>
+    <button class="nav-btn" data-screen="today">
+      <span class="icon">📅</span>
+      <span>Today</span>
+    </button>
+    <button class="nav-btn" data-screen="udhaar">
+      <span class="icon">📖</span>
+      <span>Udhaar</span>
+    </button>
+    <button class="nav-btn" data-screen="stock">
+      <span class="icon">📦</span>
+      <span>Stock</span>
+    </button>
+    <button class="nav-btn" data-screen="reports">
+      <span class="icon">📊</span>
+      <span>Reports</span>
+    </button>
+    <button class="nav-btn" data-screen="checklater">
+      <span class="icon">⚠️</span>
+      <span>Check Later</span>
+      <span id="checkLaterBadge" class="badge" style="display:none;">0</span>
+    </button>
+  </nav>
+
+  <!-- ES Modules Setup -->
+  <script type="module">
+    import { parseInput } from './engine/parser.js';
+    import { Ledger } from './engine/ledger.js';
+    import { store } from './store.js';
+    import { InputHandler } from './input.js';
+    import { UI } from './ui.js';
+
+    const ledger = new Ledger();
+    let ui = null;
+    let inputHandler = null;
+    let selectedLang = 'hinglish';
+
+    async function initApp() {
+      // 1. Load transactions from IndexedDB
+      try {
+        const savedTxs = await store.loadTransactions();
+        if (savedTxs && savedTxs.length > 0) {
+          ledger.rebuildFromTransactions(savedTxs);
+        }
+      } catch (err) {
+        console.warn('IndexedDB load error:', err);
+      }
+
+      // 2. Setup InputHandler (Wispr Flow 700ms debounce + mic)
+      inputHandler = new InputHandler({
+        textBox: document.getElementById('voiceInputBox'),
+        onProcess: handleVoiceInput
+      });
+
+      const micBtn = document.getElementById('micBtn');
+      micBtn.addEventListener('click', () => {
+        inputHandler.toggleMic();
+      });
+      inputHandler.onMicStateChange = (listening) => {
+        if (listening) {
+          micBtn.classList.add('listening');
+        } else {
+          micBtn.classList.remove('listening');
+        }
+      };
+
+      // 3. Setup UI
+      ui = new UI(ledger, store, inputHandler);
+      ui.init();
+
+      // Read saved language
+      const savedProfile = localStorage.getItem('bolsetu_shop_profile');
+      if (savedProfile) {
+        try {
+          const prof = JSON.parse(savedProfile);
+          if (prof.lang) {
+            selectedLang = prof.lang;
+            inputHandler.setLanguage(prof.lang);
+            document.getElementById('activeLangTag').textContent = `Lang: ${prof.lang.toUpperCase()}`;
+          }
+        } catch (e) {}
+      }
+
+      // Service worker registration
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      // Send button
+      const sendBtn = document.getElementById('sendBtn');
+      if (sendBtn) {
+        sendBtn.addEventListener('click', () => {
+          const box = document.getElementById('voiceInputBox');
+          const text = box ? box.value.trim() : '';
+          if (text) {
+            handleVoiceInput(text, inputHandler.language);
+            box.value = '';
+          }
+        });
+      }
+
+      // Enter key sends (Shift+Enter = newline)
+      const voiceBox = document.getElementById('voiceInputBox');
+      if (voiceBox) {
+        voiceBox.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            const text = voiceBox.value.trim();
+            if (text) {
+              handleVoiceInput(text, inputHandler.language);
+              voiceBox.value = '';
+            }
+          }
+        });
+      }
+
+      // Event delegation for lang cards
+      const langGrid = document.querySelector('.lang-grid');
+      if (langGrid) {
+        langGrid.addEventListener('click', (e) => {
+          const card = e.target.closest('.lang-card');
+          if (card) window.selectModalLang(card.getAttribute('data-lang'));
+        });
+      }
+
+      // Event delegation for modal save button
+      const onboardingSaveBtn = document.getElementById('onboardingSaveBtn');
+      if (onboardingSaveBtn) onboardingSaveBtn.addEventListener('click', window.saveOnboardingProfile);
+
+      // Settings button
+      const settingsBtn = document.getElementById('settingsBtn');
+      if (settingsBtn) settingsBtn.addEventListener('click', window.openProfileModal);
+
+      // Voice chips event delegation
+      const voiceChipsContainer = document.querySelector('.voice-chips');
+      if (voiceChipsContainer) {
+        voiceChipsContainer.addEventListener('click', (e) => {
+          const chip = e.target.closest('.voice-chip');
+          if (chip && chip.dataset.voice) window.simulateVoice(chip.dataset.voice);
+        });
+      }
+
+      // Undo button
+      const undoBtn = document.getElementById('feedbackCardUndo');
+      if (undoBtn) undoBtn.addEventListener('click', window.triggerUndo);
+
+      // Auto show onboarding on first visit
+      try {
+        if (!localStorage.getItem('bolsetu_shop_profile')) {
+          document.getElementById('onboardingModal').style.display = 'flex';
+        }
+      } catch(e) {}
+    }
+
+    async function handleVoiceInput(text, lang) {
+      if (!text || !text.trim()) return;
+
+      const existingCustomers = ledger.getAllCustomers().map(c => c.name);
+      const intent = parseInput(text, existingCustomers);
+      const result = ledger.addTransaction(intent);
+
+      // Persist to IndexedDB
+      if (result.success && result.transaction) {
+        await store.saveTransaction(result.transaction);
+      }
+
+      // Read aloud: speaks total / confirmation clearly once
+      if (result.spokenText) {
+        inputHandler.speak(result.spokenText);
+      }
+
+      // Render top feedback card
+      if (result.cardTitle) {
+        ui.showFeedbackCard(result.cardTitle, result.transaction);
+      }
+
+      ui.render();
+    }
+
+    window.triggerUndo = async () => {
+      const undoIntent = parseInput('galat');
+      const result = ledger.addTransaction(undoIntent);
+      if (result.success && result.transaction) {
+        await store.saveTransaction(result.transaction);
+      }
+      if (result.spokenText) inputHandler.speak(result.spokenText);
+      if (result.cardTitle) ui.showFeedbackCard(result.cardTitle, result.transaction);
+      ui.render();
+    };
+
+    window.simulateVoice = (text) => {
+      const box = document.getElementById('voiceInputBox');
+      box.value = text;
+      handleVoiceInput(text, inputHandler.language);
+      box.value = '';
+    };
+
+    window.openProfileModal = () => {
+      document.getElementById('onboardingModal').style.display = 'flex';
+    };
+
+    window.selectModalLang = (lang) => {
+      selectedLang = lang;
+      document.querySelectorAll('.lang-card').forEach(c => c.classList.remove('selected'));
+      const card = document.querySelector(`.lang-card[data-lang="${lang}"]`);
+      if (card) card.classList.add('selected');
+    };
+
+    window.saveOnboardingProfile = () => {
+      const shopName = document.getElementById('modalShopName').value.trim() || 'BolSetu Vyapar';
+      const ownerName = document.getElementById('modalOwnerName').value.trim() || 'Shopkeeper';
+      const profile = { shopName, ownerName, lang: selectedLang };
+      localStorage.setItem('bolsetu_shop_profile', JSON.stringify(profile));
+      ui.updateProfileDisplay(profile);
+      inputHandler.setLanguage(selectedLang);
+      document.getElementById('activeLangTag').textContent = `Lang: ${selectedLang.toUpperCase()}`;
+      document.getElementById('onboardingModal').style.display = 'none';
+    };
+
+    initApp();
+  </script>
 </body>
 </html>
