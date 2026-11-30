@@ -16,6 +16,31 @@ export class UI {
     this.render();
   }
 
+  // Animates a ₹ value counting up/down to its new amount instead of
+  // snapping instantly — makes each new transaction feel registered rather
+  // than just appearing.
+  _animateRupee(el, newValue) {
+    if (!el) return;
+    const prevValue = parseInt((el.textContent || '').replace(/[^\d-]/g, ''), 10) || 0;
+    if (prevValue === newValue) { el.textContent = `₹${newValue}`; return; }
+    if (typeof window === 'undefined' || !window.requestAnimationFrame) {
+      el.textContent = `₹${newValue}`;
+      return;
+    }
+    const start = performance.now();
+    const duration = 450;
+    const from = prevValue;
+    const to = newValue;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const current = Math.round(from + (to - from) * eased);
+      el.textContent = `₹${current}`;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   _checkOnboarding() {
     const saved = localStorage.getItem('bolsetu_shop_profile');
     const modal = document.getElementById('onboardingModal');
@@ -118,16 +143,19 @@ export class UI {
     // Quick Stat Badges
     const today = this.ledger.getTodayProfit();
     const customers = this.ledger.getAllCustomers();
+    // Only sum what customers owe the shop — see renderUdhaar.
     let totalCredit = 0;
-    for (const c of customers) totalCredit += c.balance;
+    for (const c of customers) {
+      if (c.balance > 0) totalCredit += c.balance;
+    }
 
     const homeSalesEl = document.getElementById('homeMetricSales');
     const homeCreditEl = document.getElementById('homeMetricCredit');
     const homeProfitEl = document.getElementById('homeMetricProfit');
 
-    if (homeSalesEl) homeSalesEl.textContent = `₹${today.revenue}`;
-    if (homeCreditEl) homeCreditEl.textContent = `₹${totalCredit}`;
-    if (homeProfitEl) homeProfitEl.textContent = `₹${today.profit}`;
+    this._animateRupee(homeSalesEl, today.revenue);
+    this._animateRupee(homeCreditEl, totalCredit);
+    this._animateRupee(homeProfitEl, today.profit);
 
     // Recent Entries
     const recentEl = document.getElementById('homeRecentList');
@@ -145,7 +173,7 @@ export class UI {
       return;
     }
 
-    recentEl.innerHTML = list.map(tx => this._renderTxRow(tx)).join('');
+    recentEl.innerHTML = list.map((tx, i) => this._renderTxRow(tx, i)).join('');
   }
 
   renderToday() {
@@ -155,8 +183,8 @@ export class UI {
     const txCountEl = document.getElementById('todayTxCount');
     const listEl = document.getElementById('todayTxList');
 
-    if (revEl) revEl.textContent = `₹${today.revenue}`;
-    if (profEl) profEl.textContent = `₹${today.profit}`;
+    this._animateRupee(revEl, today.revenue);
+    this._animateRupee(profEl, today.profit);
 
     const todayTxs = this.ledger.transactions.filter(t => {
       const d = new Date(t.timestamp);
@@ -170,7 +198,7 @@ export class UI {
       if (todayTxs.length === 0) {
         listEl.innerHTML = '<div class="empty-state-card">No transactions recorded today yet.</div>';
       } else {
-        listEl.innerHTML = todayTxs.map(tx => this._renderTxRow(tx)).join('');
+        listEl.innerHTML = todayTxs.map((tx, i) => this._renderTxRow(tx, i)).join('');
       }
     }
   }
@@ -181,26 +209,43 @@ export class UI {
     if (!listEl) return;
 
     const customers = this.ledger.getAllCustomers();
+    // Only sum what customers owe the shop — netting in advance balances
+    // (overpayments) would understate real outstanding receivables.
     let totalDebt = 0;
-    for (const c of customers) totalDebt += c.balance;
+    for (const c of customers) {
+      if (c.balance > 0) totalDebt += c.balance;
+    }
 
-    if (totalCreditEl) totalCreditEl.textContent = `₹${totalDebt}`;
+    this._animateRupee(totalCreditEl, totalDebt);
 
     if (customers.length === 0) {
       listEl.innerHTML = '<div class="empty-state-card">No active khata debt! Everyone is settled up.</div>';
       return;
     }
 
-    listEl.innerHTML = customers.map(c => `
-      <div class="card-item customer-card">
+    listEl.innerHTML = customers.map((c, i) => {
+      let statusLabel, colorClass;
+      if (c.balance > 0) {
+        statusLabel = 'Pending Udhaar';
+        colorClass = 'text-amber';
+      } else if (c.balance < 0) {
+        statusLabel = 'Advance Paid (shop owes)';
+        colorClass = 'text-blue';
+      } else {
+        statusLabel = 'Account Settled';
+        colorClass = 'text-green';
+      }
+
+      return `
+      <div class="card-item customer-card" style="animation-delay:${i * 40}ms;">
         <div class="avatar-circle">${c.name.charAt(0).toUpperCase()}</div>
         <div style="flex:1; margin-left:12px;">
           <div class="card-title">${c.name}</div>
-          <div class="card-sub">${c.balance > 0 ? 'Pending Udhaar' : 'Account Settled'}</div>
+          <div class="card-sub">${statusLabel}</div>
         </div>
         <div style="text-align:right;">
-          <div class="balance-tag ${c.balance > 0 ? 'text-amber' : 'text-green'}">
-            ₹${c.balance}
+          <div class="balance-tag ${colorClass}">
+            ₹${Math.abs(c.balance)}
           </div>
           ${c.balance > 0 ? `
             <button class="whatsapp-btn" onclick="sendWhatsAppReminder('${c.name}', ${c.balance})">
@@ -209,7 +254,8 @@ export class UI {
           ` : ''}
         </div>
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   renderStock() {
@@ -217,11 +263,11 @@ export class UI {
     if (!listEl) return;
 
     const stocks = this.ledger.getAllStock().filter(s => s.key !== 'groceries');
-    listEl.innerHTML = stocks.map(s => {
-      const pct = Math.min(100, Math.round((s.stock / 50) * 100));
+    listEl.innerHTML = stocks.map((s, i) => {
+      const pct = Math.max(0, Math.min(100, Math.round((s.stock / 50) * 100)));
       const isLow = s.stock <= 5;
       return `
-        <div class="card-item stock-card">
+        <div class="card-item stock-card" style="animation-delay:${i * 40}ms;">
           <div style="flex:1;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <span class="card-title">${s.name}</span>
@@ -311,8 +357,8 @@ export class UI {
       const y = padY + chartH - barH;
 
       const grad = ctx.createLinearGradient(0, y, 0, y + barH);
-      grad.addColorStop(0, '#10b981'); // Emerald 500
-      grad.addColorStop(1, '#059669'); // Emerald 600
+      grad.addColorStop(0, '#22c55e'); // Green 500
+      grad.addColorStop(1, '#16a34a'); // Green 600
 
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -361,8 +407,8 @@ export class UI {
       return;
     }
 
-    listEl.innerHTML = list.map(item => `
-      <div class="card-item flagged-card">
+    listEl.innerHTML = list.map((item, i) => `
+      <div class="card-item flagged-card" style="animation-delay:${i * 40}ms;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <div class="card-title text-amber">⚠️ ${item.transaction.type.toUpperCase()}: ₹${item.transaction.amount}</div>
           <div class="card-sub">${new Date(item.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
@@ -388,10 +434,19 @@ export class UI {
     titleEl.textContent = cardTitle;
     card.style.display = 'flex';
 
+    // Only reversible transactions (sale/credit/payment/reversal) get an Undo
+    // button — a question answer has no `tx` and nothing to undo, so showing
+    // an active Undo there would reverse an unrelated earlier transaction.
     if (undoBtn) {
-      undoBtn.onclick = () => {
-        window.triggerUndo();
-      };
+      if (tx) {
+        undoBtn.style.display = '';
+        undoBtn.onclick = () => {
+          window.triggerUndo();
+        };
+      } else {
+        undoBtn.style.display = 'none';
+        undoBtn.onclick = null;
+      }
     }
 
     this.lastCardTimeout = setTimeout(() => {
@@ -399,7 +454,7 @@ export class UI {
     }, 6000);
   }
 
-  _renderTxRow(tx) {
+  _renderTxRow(tx, i = 0) {
     const isCredit = tx.type === 'credit';
     const isPayment = tx.type === 'payment';
     const isReversal = tx.type === 'reversal';
@@ -416,11 +471,11 @@ export class UI {
     const custStr = tx.customer ? ` • ${tx.customer}` : '';
 
     return `
-      <div class="card-item tx-item ${typeClass}">
+      <div class="card-item tx-item ${typeClass}" style="animation-delay:${i * 40}ms;">
         <div>
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="type-pill ${typeClass}">${typeTag}</span>
-            <span class="card-title" style="color: #0f172a;">₹${Math.abs(tx.amount || 0)}</span>
+            <span class="card-title">₹${Math.abs(tx.amount || 0)}</span>
           </div>
           <div class="card-sub" style="margin-top:2px;">
             ${itemsStr}${custStr}

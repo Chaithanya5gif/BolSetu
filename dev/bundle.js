@@ -79,6 +79,13 @@ const bundledJs = `
   window.openProfileModal = function() {
     var modal = document.getElementById('onboardingModal');
     if (modal) modal.style.display = 'flex';
+    var closeBtn = document.getElementById('onboardingCloseBtn');
+    if (closeBtn) closeBtn.style.display = 'inline-flex';
+  };
+
+  window.closeProfileModal = function() {
+    var modal = document.getElementById('onboardingModal');
+    if (modal) modal.style.display = 'none';
   };
 
   window.triggerUndo = async function() {
@@ -87,7 +94,6 @@ const bundledJs = `
     if (result.success && result.transaction) {
       await store.saveTransaction(result.transaction);
     }
-    if (result.spokenText && inputHandler) inputHandler.speak(result.spokenText);
     if (result.cardTitle && ui) ui.showFeedbackCard(result.cardTitle, result.transaction);
     if (ui) ui.render();
   };
@@ -107,9 +113,6 @@ const bundledJs = `
     var result = ledger.addTransaction(intent);
     if (result.success && result.transaction) {
       await store.saveTransaction(result.transaction);
-    }
-    if (result.spokenText && inputHandler) {
-      inputHandler.speak(result.spokenText);
     }
     if (result.cardTitle && ui) {
       ui.showFeedbackCard(result.cardTitle, result.transaction);
@@ -131,6 +134,7 @@ const bundledJs = `
     // 2. Setup InputHandler
     inputHandler = new InputHandler({
       textBox: document.getElementById('voiceInputBox'),
+      statusEl: document.getElementById('micStatusText'),
       onProcess: handleVoiceInput
     });
 
@@ -196,6 +200,11 @@ const bundledJs = `
     var profileBtn = document.querySelector('.header-profile-btn');
     if (profileBtn) {
       profileBtn.addEventListener('click', window.openProfileModal);
+    }
+
+    var onboardingCloseBtn = document.getElementById('onboardingCloseBtn');
+    if (onboardingCloseBtn) {
+      onboardingCloseBtn.addEventListener('click', window.closeProfileModal);
     }
 
     // 8. Undo button in feedback card

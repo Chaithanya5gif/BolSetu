@@ -14,32 +14,44 @@
 
   <style>
     :root {
-      --primary: #059669; /* Emerald 600 */
-      --primary-dark: #065f46;
-      --primary-light: #10b981;
-      --mint-bg: #ecfdf5;
+      --primary: #16a34a;       /* Green 600 */
+      --primary-dark: #15803d;  /* Green 700 */
+      --primary-light: #22c55e; /* Green 500 */
+      --primary-softest: #f0fdf4;
+      --mint-bg: #f0fdf4;
+      --bg: #f7f9f8;
       --card-bg: #ffffff;
-      --border: #e2e8f0;
+      --border: #e7ebe9;
       --text-main: #0f172a;
       --text-sub: #64748b;
-      --green: #10b981;
+      --green: #16a34a;
       --amber: #f59e0b;
       --red: #ef4444;
       --blue: #0284c7;
-      --nav-h: 70px;
+      --nav-h: 72px;
+      --radius-lg: 20px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.03);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --shadow-brand: 0 10px 24px rgba(21, 128, 61, 0.22);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 40%, #f8fafc 100%);
+      background: var(--bg);
       color: var(--text-main);
       line-height: 1.4;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       padding-bottom: var(--nav-h);
+      -webkit-font-smoothing: antialiased;
     }
+
+    .icon { display: inline-flex; width: 1em; height: 1em; }
+    .icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
     .container {
       max-width: 580px;
@@ -49,43 +61,56 @@
       flex: 1;
     }
 
-    /* Top App Header (Light Green Gradient Bar) */
+    /* Top App Header (Green Brand Bar) */
     .top-header {
-      background: linear-gradient(135deg, #065f46 0%, #059669 60%, #10b981 100%);
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 55%, var(--primary-light) 100%);
       color: white;
-      padding: 14px 16px;
-      border-radius: 16px;
-      margin-bottom: 12px;
+      padding: 16px 18px;
+      border-radius: var(--radius-lg);
+      margin-bottom: 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      box-shadow: 0 4px 16px rgba(5, 150, 105, 0.25);
+      box-shadow: var(--shadow-brand);
     }
-    .header-info h1 {
-      font-size: 1.35rem;
-      font-weight: 800;
+    .header-info { display: flex; align-items: center; gap: 12px; }
+    .header-brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.3);
       display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 1.3rem;
+    }
+    .header-info h1 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
     }
     .header-sub {
       font-size: 0.8rem;
-      opacity: 0.9;
+      opacity: 0.92;
       margin-top: 2px;
     }
     .header-profile-btn {
-      background: rgba(255, 255, 255, 0.2);
-      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.35);
       color: white;
-      padding: 6px 10px;
-      border-radius: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
       font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
+      transition: background 0.15s;
     }
+    .header-profile-btn:active { background: rgba(255, 255, 255, 0.3); }
 
     /* Offline Banner */
     #offlineBanner {
@@ -126,7 +151,7 @@
       from { transform: scale(0.92); opacity: 0; }
       to { transform: scale(1); opacity: 1; }
     }
-    .modal-title { font-size: 1.25rem; font-weight: 800; color: #065f46; margin-bottom: 4px; }
+    .modal-title { font-size: 1.25rem; font-weight: 800; color: var(--primary-dark); margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
     .modal-sub { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 16px; }
     
     .form-group { margin-bottom: 12px; }
@@ -165,28 +190,30 @@
 
     .modal-submit-btn {
       width: 100%;
-      background: linear-gradient(135deg, #059669, #10b981);
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
       color: white;
       border: none;
-      padding: 12px;
+      padding: 13px;
       font-size: 1rem;
       font-weight: 700;
-      border-radius: 12px;
+      border-radius: var(--radius-sm);
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
+      box-shadow: var(--shadow-brand);
+      transition: transform 0.15s;
     }
+    .modal-submit-btn:active { transform: scale(0.98); }
 
     /* Floating Confirmation & Undo Card */
     #feedbackCard {
       display: none;
-      background: #065f46;
+      background: var(--primary-dark);
       color: white;
-      padding: 12px 16px;
-      border-radius: 14px;
-      margin-bottom: 12px;
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 6px 20px rgba(6, 95, 70, 0.3);
+      box-shadow: var(--shadow-brand);
       animation: slideDown 0.25s ease-out;
     }
     @keyframes slideDown {
@@ -208,11 +235,11 @@
     /* Voice Centerpiece Card */
     .voice-hub {
       background: white;
-      border: 1px solid #d1fae5;
-      border-radius: 18px;
-      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
       margin-bottom: 14px;
-      box-shadow: 0 6px 24px rgba(5, 150, 105, 0.08);
+      box-shadow: var(--shadow-md);
     }
     .voice-hub-top {
       display: flex;
@@ -221,13 +248,13 @@
       margin-bottom: 10px;
     }
     .auto-mode-badge {
-      background: #ecfdf5;
-      color: var(--primary);
-      font-size: 0.75rem;
+      background: var(--primary-softest);
+      color: var(--primary-dark);
+      font-size: 0.72rem;
       font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid #a7f3d0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid #bbf0ce;
       display: flex;
       align-items: center;
       gap: 5px;
@@ -252,54 +279,56 @@
     #voiceInputBox {
       flex: 1;
       height: 52px;
-      background: #f8fafc;
+      background: var(--bg);
       border: 1.5px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--radius-sm);
       color: var(--text-main);
       font-size: 1rem;
       padding: 12px 14px;
       outline: none;
       resize: none;
       line-height: 1.3;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
     }
     #voiceInputBox:focus {
       border-color: var(--primary);
       background: white;
-      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
     }
 
     .send-action {
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
       color: white;
       border: none;
       width: 52px;
       height: 52px;
-      border-radius: 14px;
-      font-size: 1.3rem;
+      border-radius: var(--radius-sm);
+      font-size: 1.2rem;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+      box-shadow: var(--shadow-brand);
       transition: all 0.2s;
       flex-shrink: 0;
     }
     .send-action:active { transform: scale(0.93); }
 
     .big-mic-action {
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
       color: white;
       border: none;
       width: 54px;
       height: 52px;
-      border-radius: 14px;
-      font-size: 1.5rem;
+      border-radius: var(--radius-sm);
+      font-size: 1.35rem;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+      box-shadow: var(--shadow-brand);
       transition: all 0.2s;
+      flex-shrink: 0;
     }
     .big-mic-action:active { transform: scale(0.95); }
     .big-mic-action.listening {
@@ -318,18 +347,18 @@
       margin-top: 12px;
     }
     .voice-chip {
-      background: #f1f5f9;
+      background: var(--bg);
       border: 1px solid var(--border);
       color: #334155;
       font-size: 0.75rem;
       font-weight: 600;
-      padding: 5px 9px;
-      border-radius: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
       cursor: pointer;
       transition: all 0.15s;
     }
     .voice-chip:hover, .voice-chip:active {
-      background: #ecfdf5;
+      background: var(--primary-softest);
       color: var(--primary-dark);
       border-color: var(--primary-light);
     }
@@ -348,13 +377,13 @@
     .stat-box {
       background: white;
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 10px;
+      border-radius: var(--radius-md);
+      padding: 14px 10px;
       text-align: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+      box-shadow: var(--shadow-sm);
     }
     .stat-lbl { font-size: 0.72rem; color: var(--text-sub); font-weight: 600; }
-    .stat-val { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+    .stat-val { font-size: 1.3rem; font-weight: 800; margin-top: 3px; letter-spacing: -0.02em; }
 
     /* Section Titles */
     .section-title {
@@ -372,12 +401,12 @@
     .card-item {
       background: white;
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+      box-shadow: var(--shadow-sm);
     }
     .card-title { font-weight: 700; font-size: 0.95rem; color: var(--text-main); }
     .card-sub { font-size: 0.8rem; color: var(--text-sub); }
@@ -395,7 +424,7 @@
       border-radius: 6px;
       letter-spacing: 0.3px;
     }
-    .type-pill.tag-sale { background: #d1fae5; color: #065f46; }
+    .type-pill.tag-sale { background: var(--primary-softest); color: var(--primary-dark); }
     .type-pill.tag-credit { background: #fef3c7; color: #92400e; }
     .type-pill.tag-payment { background: #e0f2fe; color: #075985; }
     .type-pill.tag-reversal { background: #fee2e2; color: #991b1b; }
@@ -406,23 +435,24 @@
       align-items: center;
     }
     .avatar-circle {
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #10b981, #059669);
+      background: linear-gradient(135deg, var(--primary-light), var(--primary));
       color: white;
       font-weight: 800;
       font-size: 1.1rem;
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 3px 8px rgba(21, 128, 61, 0.25);
     }
     .whatsapp-btn {
       background: #25d366;
       color: white;
       border: none;
-      padding: 4px 8px;
-      border-radius: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
       font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
@@ -432,7 +462,7 @@
     /* Stock Cards */
     .stock-card { display: block; }
     .stock-qty-badge {
-      background: #ecfdf5;
+      background: var(--primary-softest);
       color: var(--primary-dark);
       font-weight: 700;
       font-size: 0.8rem;
@@ -448,17 +478,17 @@
       margin-top: 6px;
     }
     .progress-bar-fill { height: 100%; border-radius: 999px; }
-    .fill-green { background: #10b981; }
+    .fill-green { background: var(--primary-light); }
     .fill-red { background: #ef4444; }
 
     /* Canvas Chart */
     .chart-box {
       background: white;
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: var(--radius-md);
       padding: 16px;
       margin-bottom: 12px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      box-shadow: var(--shadow-sm);
     }
     #sevenDayCanvas {
       width: 100%;
@@ -480,47 +510,47 @@
 
     .empty-state-card {
       background: white;
-      border: 1.5px dashed #cbd5e1;
-      border-radius: 14px;
+      border: 1.5px dashed #d4dbd8;
+      border-radius: var(--radius-md);
       text-align: center;
-      padding: 24px 12px;
+      padding: 26px 12px;
     }
 
-    /* Light Bottom Navigation Bar */
+    /* White Bottom Navigation Bar */
     nav.bottom-nav {
       position: fixed;
       bottom: 0; left: 0; right: 0;
       height: var(--nav-h);
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(12px);
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-around;
       align-items: center;
       padding-bottom: max(6px, env(safe-area-inset-bottom));
       z-index: 100;
-      box-shadow: 0 -4px 16px rgba(0,0,0,0.04);
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.04);
     }
     .nav-btn {
       background: none;
       border: none;
-      color: #64748b;
+      color: #94a3b8;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
       cursor: pointer;
       position: relative;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 600;
-      padding: 4px 8px;
-      border-radius: 10px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
       transition: all 0.15s;
     }
-    .nav-btn .icon { font-size: 1.25rem; }
+    .nav-btn .icon { font-size: 1.3rem; }
     .nav-btn.active {
-      color: #065f46;
-      background: #ecfdf5;
+      color: var(--primary-dark);
+      background: var(--primary-softest);
     }
     .badge {
       position: absolute;
@@ -534,7 +564,7 @@
       padding: 1px 5px;
     }
 
-    .text-green { color: #059669; }
+    .text-green { color: var(--primary); }
     .text-amber { color: #d97706; }
     .text-red { color: #dc2626; }
     .text-blue { color: #0284c7; }
@@ -548,11 +578,20 @@
     <!-- Top Green Header -->
     <header class="top-header">
       <div class="header-info">
-        <h1 id="shopTitleText">🎙️ BolSetu Vyapar</h1>
-        <div class="header-sub" id="shopOwnerSubtitle">Namaste! 🙏</div>
+        <div class="header-brand-badge">
+          <span class="icon" style="width:1.3em;height:1.3em;">
+            <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="9" y1="22" x2="15" y2="22"/></svg>
+          </span>
+        </div>
+        <div>
+          <h1 id="shopTitleText">BolSetu Vyapar</h1>
+          <div class="header-sub" id="shopOwnerSubtitle">Namaste! 🙏</div>
+        </div>
       </div>
       <button class="header-profile-btn" id="settingsBtn">
-        ⚙️ Settings
+        <span class="icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.97 7.97 0 0 0 0-2l2-1.4-2-3.46-2.3.86a8 8 0 0 0-1.73-1L15 3H9l-.37 2.98a8 8 0 0 0-1.73 1l-2.3-.86-2 3.46L4.6 11a7.97 7.97 0 0 0 0 2l-2 1.4 2 3.46 2.3-.86a8 8 0 0 0 1.73 1L9 21h6l.37-2.98a8 8 0 0 0 1.73-1l2.3.86 2-3.46L19.4 13Z"/></svg>
+        </span> Settings
       </button>
     </header>
 
@@ -576,8 +615,12 @@
 
       <div class="voice-interactive-row">
         <textarea id="voiceInputBox" rows="1" placeholder="Bolie ya likhiye: '2 doodh 1 kilo cheeni'..."></textarea>
-        <button id="sendBtn" class="send-action" title="Send">➤</button>
-        <button id="micBtn" class="big-mic-action" title="Tap to Speak">🎤</button>
+        <button id="sendBtn" class="send-action" title="Send">
+          <span class="icon"><svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></svg></span>
+        </button>
+        <button id="micBtn" class="big-mic-action" title="Tap to Speak">
+          <span class="icon"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="9" y1="22" x2="15" y2="22"/></svg></span>
+        </button>
       </div>
     </div>
 
@@ -699,27 +742,27 @@
   <!-- Bottom Navigation: Exactly Six Screens -->
   <nav class="bottom-nav">
     <button class="nav-btn active" data-screen="home">
-      <span class="icon">🏠</span>
+      <span class="icon"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9a1 1 0 0 0 1 1h4v-5h2v5h4a1 1 0 0 0 1-1v-9"/></svg></span>
       <span>Home</span>
     </button>
     <button class="nav-btn" data-screen="today">
-      <span class="icon">📅</span>
+      <span class="icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg></span>
       <span>Today</span>
     </button>
     <button class="nav-btn" data-screen="udhaar">
-      <span class="icon">📖</span>
+      <span class="icon"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg></span>
       <span>Udhaar</span>
     </button>
     <button class="nav-btn" data-screen="stock">
-      <span class="icon">📦</span>
+      <span class="icon"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/></svg></span>
       <span>Stock</span>
     </button>
     <button class="nav-btn" data-screen="reports">
-      <span class="icon">📊</span>
+      <span class="icon"><svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="13" width="3" height="7"/><rect x="11" y="9" width="3" height="11"/><rect x="16" y="5" width="3" height="15"/></svg></span>
       <span>Reports</span>
     </button>
     <button class="nav-btn" data-screen="checklater">
-      <span class="icon">⚠️</span>
+      <span class="icon"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/></svg></span>
       <span>Check Later</span>
       <span id="checkLaterBadge" class="badge" style="display:none;">0</span>
     </button>
@@ -2269,6 +2312,16 @@ class InputHandler {
       console.warn('SpeechRecognition error:', e.error);
       this.isListening = false;
       if (this.onMicStateChange) this.onMicStateChange(false);
+
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        alert('Microphone permission denied. Please allow microphone access for this site in your browser settings.');
+      } else if (e.error === 'audio-capture') {
+        alert('No microphone was found. Please check your device has a working microphone.');
+      } else if (e.error === 'no-speech' || e.error === 'aborted') {
+        // Silent — user just didn't speak or cancelled.
+      } else {
+        alert('Voice input failed (' + e.error + '). Please try again or type your entry.');
+      }
     };
 
     this.speechRecognizer.onend = () => {
@@ -2351,6 +2404,9 @@ class InputHandler {
         if (this.onMicStateChange) this.onMicStateChange(true);
       } catch (err) {
         console.error('Web Speech start error:', err);
+        this.isListening = false;
+        if (this.onMicStateChange) this.onMicStateChange(false);
+        alert('Could not start voice input. Please try again or type your entry.');
       }
     } else {
       alert('Voice input is not available. Please type your entry in the box.');
@@ -2711,8 +2767,8 @@ class UI {
       const y = padY + chartH - barH;
 
       const grad = ctx.createLinearGradient(0, y, 0, y + barH);
-      grad.addColorStop(0, '#10b981'); // Emerald 500
-      grad.addColorStop(1, '#059669'); // Emerald 600
+      grad.addColorStop(0, '#22c55e'); // Green 500
+      grad.addColorStop(1, '#16a34a'); // Green 600
 
       ctx.fillStyle = grad;
       ctx.beginPath();

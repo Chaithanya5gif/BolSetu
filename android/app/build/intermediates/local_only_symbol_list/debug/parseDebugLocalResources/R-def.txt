@@ -3,5 +3,6 @@ local
 color background
 color nav_bar
 color primary
+color primary_dark
 string app_name
 style Theme.BolSetu

@@ -122,7 +122,13 @@ export class Ledger {
       const sellPrice = it.price || (p ? p.sellPrice : 0);
       const costPrice = p ? p.costPrice : 0;
       calculated += sellPrice * it.qty;
-      profit += (sellPrice - costPrice) * it.qty;
+      // Generic "groceries" items have no real cost basis (the catalog
+      // placeholder's costPrice is just 0) — counting the full amount as
+      // profit would wildly overstate margins, so treat it as unknown (0)
+      // rather than assuming a 100% margin.
+      if (it.product !== 'groceries') {
+        profit += (sellPrice - costPrice) * it.qty;
+      }
     }
 
     const amount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculated;
@@ -149,7 +155,10 @@ export class Ledger {
       const sellPrice = it.price || (p ? p.sellPrice : 0);
       const costPrice = p ? p.costPrice : 0;
       calculated += sellPrice * it.qty;
-      profit += (sellPrice - costPrice) * it.qty;
+      // See _buildSale: don't fabricate a 100% margin for generic entries.
+      if (it.product !== 'groceries') {
+        profit += (sellPrice - costPrice) * it.qty;
+      }
     }
 
     const amount = intent.amount !== null && intent.amount !== undefined ? intent.amount : calculated;

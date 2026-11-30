@@ -1995,6 +1995,7 @@ color nav_bar
 color notification_action_color_filter
 color notification_icon_bg_color
 color primary
+color primary_dark
 color primary_dark_material_dark
 color primary_dark_material_light
 color primary_material_dark

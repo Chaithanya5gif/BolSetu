@@ -1,5 +1,6 @@
 <resources>
-    <color name="primary">#0284C7</color>
-    <color name="background">#0B1120</color>
-    <color name="nav_bar">#0B1120</color>
+    <color name="primary">#16A34A</color>
+    <color name="primary_dark">#15803D</color>
+    <color name="background">#F7F9F8</color>
+    <color name="nav_bar">#FFFFFF</color>
 </resources>
